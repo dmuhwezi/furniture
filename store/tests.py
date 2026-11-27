@@ -1,0 +1,136 @@
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import Category, Order, OrderItem, Product
+
+
+class StorefrontTests(TestCase):
+    def setUp(self):
+        self.category = Category.objects.create(name="Test Seating", slug="test-seating")
+        self.product = Product.objects.create(
+            category=self.category,
+            name="Oak Lounge Chair",
+            slug="oak-lounge-chair",
+            description="A comfortable chair.",
+            price="249000",
+            stock=3,
+        )
+
+    def test_product_list_and_detail_are_available(self):
+        response = self.client.get(reverse("store:product_list"))
+        self.assertContains(response, "Oak Lounge Chair")
+        self.assertContains(response, "UGX 249,000")
+
+        response = self.client.get(
+            reverse("store:product_detail", args=[self.product.slug])
+        )
+        self.assertContains(response, "A comfortable chair.")
+        self.assertContains(response, "UGX 249,000")
+        self.assertNotContains(response, "<model-viewer")
+
+    def test_product_detail_uses_interactive_viewer_when_model_is_uploaded(self):
+        self.product.model_3d = "product_models/oak-lounge-chair.glb"
+        self.product.save(update_fields=["model_3d"])
+
+        response = self.client.get(
+            reverse("store:product_detail", args=[self.product.slug])
+        )
+
+        self.assertContains(response, "<model-viewer")
+        self.assertContains(response, "/media/product_models/oak-lounge-chair.glb")
+        self.assertContains(response, "Drag to rotate")
+
+    def test_seeded_demo_prices_are_converted_to_ugx(self):
+        response = self.client.get(
+            reverse("store:product_detail", args=["cove-lounge-chair"])
+        )
+        self.assertContains(response, "UGX 1,365,300")
+
+    def test_search_filters_products_and_shows_matching_offers(self):
+        table = Product.objects.create(
+            category=self.category,
+            name="Walnut Side Table",
+            slug="walnut-side-table",
+            description="A small table for your living room.",
+            price="1000000",
+            compare_at_price="1250000",
+            stock=2,
+            featured=True,
+        )
+
+        response = self.client.get(reverse("store:product_list"), {"q": "walnut"})
+
+        self.assertContains(response, "Walnut Side Table")
+        self.assertNotContains(response, "Oak Lounge Chair")
+        self.assertContains(response, "Results for “walnut”")
+        self.assertContains(response, "UGX 1,000,000")
+        self.assertContains(response, "UGX 1,250,000")
+        self.assertTrue(table.on_sale)
+
+    def test_category_search_filters_products_and_preserves_selection(self):
+        living = Category.objects.create(name="Test Living", slug="test-living")
+        Product.objects.create(
+            category=living,
+            name="Walnut Coffee Table",
+            slug="walnut-coffee-table",
+            description="A wooden table.",
+            price="500000",
+            stock=2,
+        )
+
+        response = self.client.get(
+            reverse("store:product_list"), {"category": living.slug}
+        )
+
+        self.assertContains(response, "Walnut Coffee Table")
+        self.assertNotContains(response, "Oak Lounge Chair")
+        self.assertEqual(response.context["selected_category_slug"], living.slug)
+        self.assertContains(response, f'<option value="{living.slug}" selected>')
+
+    def test_cart_add_and_checkout_create_order_and_decrement_stock(self):
+        response = self.client.post(
+            reverse("store:cart_add", args=[self.product.id]), {"quantity": 2}
+        )
+        self.assertRedirects(response, reverse("store:cart_detail"))
+        self.assertContains(self.client.get(reverse("store:cart_detail")), "UGX 498,000")
+        self.assertContains(self.client.get(reverse("store:checkout")), "UGX 498,000")
+
+        response = self.client.post(
+            reverse("store:checkout"),
+            {
+                "customer_name": "Alex Customer",
+                "email": "alex@example.com",
+                "address": "123 Main Street",
+            },
+        )
+        order = Order.objects.get()
+        self.assertRedirects(
+            response, reverse("store:order_confirmation", args=[order.id])
+        )
+        self.assertContains(
+            self.client.get(reverse("store:order_confirmation", args=[order.id])),
+            "UGX 498,000",
+        )
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 1)
+        self.assertEqual(order.total, self.product.price * 2)
+        self.assertEqual(OrderItem.objects.get(order=order).quantity, 2)
+
+    def test_checkout_rejects_cart_quantity_above_current_stock(self):
+        self.client.post(
+            reverse("store:cart_add", args=[self.product.id]), {"quantity": 2}
+        )
+        self.product.stock = 1
+        self.product.save(update_fields=["stock"])
+
+        response = self.client.post(
+            reverse("store:checkout"),
+            {
+                "customer_name": "Alex Customer",
+                "email": "alex@example.com",
+                "address": "123 Main Street",
+            },
+        )
+
+        self.assertRedirects(response, reverse("store:cart_detail"))
+        self.assertFalse(Order.objects.exists())

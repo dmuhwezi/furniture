@@ -1,0 +1,15 @@
+{% extends "store/base.html" %}
+{% load humanize %}
+{% block title %}Order received | Modern Furniture{% endblock %}
+{% block content %}
+  <section class="confirmation">
+    <p class="eyebrow">THANK YOU, {{ order.customer_name|upper }}</p>
+    <h1>Your order request is in.</h1>
+    <p>Order #{{ order.id }} was received. We'll follow up at {{ order.email }} to arrange payment and delivery.</p>
+    <div class="order-summary confirmation-summary">
+      {% for item in order.items.all %}<div class="summary-line"><span>{{ item.quantity }} × {{ item.product_name }}</span><strong>UGX {{ item.line_total|intcomma }}</strong></div>{% endfor %}
+      <div class="summary-line summary-total"><span>Total</span><strong>UGX {{ order.total|intcomma }}</strong></div>
+    </div>
+    <a class="button" href="{% url 'store:product_list' %}">Back to the shop</a>
+  </section>
+{% endblock %}

@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.py[cod]
+db.sqlite3
+staticfiles/
+media/
+.vercel/
+.neon
+.env
+.env.*
+!.env.example

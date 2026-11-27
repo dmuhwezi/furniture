@@ -1,0 +1,68 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf8f4">
+  <title>{% block title %}Modern Furniture{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://images.unsplash.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'store/styles.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <header>
+    <nav class="navbar navbar-expand-lg site-nav">
+      <div class="container">
+        <a class="navbar-brand brand-lockup" href="{% url 'store:product_list' %}" aria-label="Modern Furniture home">
+          <svg class="brand-mark" viewBox="0 0 42 42" role="img" aria-label="Modern Furniture logo">
+            <path d="M5 8h13v13H5zM24 8h13v26H24zM5 27h13v7H5z" fill="currentColor"/>
+            <path d="M18 14h6M18 30h6" stroke="#ad6d4e" stroke-width="2"/>
+          </svg>
+          <span class="brand-type"><strong>MODERN</strong><small>FURNITURE</small></span>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavigation" aria-controls="mainNavigation" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNavigation">
+          <ul class="navbar-nav mx-auto align-items-lg-center">
+            <li class="nav-item"><a class="nav-link" href="{% url 'store:product_list' %}#collection">Shop all</a></li>
+            <li class="nav-item"><a class="nav-link" href="{% url 'store:product_list' %}#featured">Featured</a></li>
+            <li class="nav-item"><a class="nav-link" href="{% url 'store:product_list' %}#offers">Special offers</a></li>
+          </ul>
+          <a class="nav-cart" href="{% url 'store:cart_detail' %}" aria-label="Shopping cart, {{ cart_count }} items">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.4a2 2 0 0 0 1.9-1.4L21 8H6M10 21h.01M18 21h.01" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Cart</span><span class="cart-count">{{ cart_count }}</span>
+          </a>
+        </div>
+      </div>
+    </nav>
+  </header>
+  <main>
+    {% if messages %}
+      <div class="container messages pt-3" aria-live="polite">
+        {% for message in messages %}
+          <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-success{% endif %} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <div class="container d-flex flex-column flex-md-row justify-content-between gap-2">
+      <span class="footer-brand">MODERN FURNITURE</span>
+      <span>Thoughtful pieces for a home that feels like yours.</span>
+    </div>
+  </footer>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{% static 'store/app.js' %}" defer></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

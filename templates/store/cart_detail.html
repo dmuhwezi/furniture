@@ -1,0 +1,24 @@
+{% extends "store/base.html" %}
+{% load humanize %}
+{% block title %}Your cart | Modern Furniture{% endblock %}
+{% block content %}
+  <section class="page-heading"><p class="eyebrow">YOUR PICKS</p><h1>Your cart</h1></section>
+  {% if cart.is_empty %}
+    <div class="empty-state"><p>Your cart is waiting for something lovely.</p><a class="text-link" href="{% url 'store:product_list' %}">Explore the collection →</a></div>
+  {% else %}
+    <div class="cart-layout">
+      <div class="cart-items">
+        {% for item in cart %}
+          <article class="cart-row">
+            <a class="cart-thumb" href="{{ item.product.get_absolute_url }}">{% if item.product.image_url %}<img src="{{ item.product.image_url }}" alt="{{ item.product.name }}">{% else %}<div class="image-placeholder"><span>{{ item.product.category.name }}</span></div>{% endif %}</a>
+            <div class="cart-product"><p class="eyebrow">{{ item.product.category.name }}</p><h2><a href="{{ item.product.get_absolute_url }}">{{ item.product.name }}</a></h2><p>UGX {{ item.product.price|intcomma }} each</p></div>
+            <form method="post" action="{% url 'store:cart_update' item.product.id %}" class="quantity-form">{% csrf_token %}<label class="sr-only" for="qty-{{ item.product.id }}">Quantity</label><input id="qty-{{ item.product.id }}" name="quantity" type="number" min="1" max="{{ item.product.stock }}" value="{{ item.quantity }}"><button class="text-button" type="submit">Update</button></form>
+            <strong>UGX {{ item.line_total|intcomma }}</strong>
+            <form method="post" action="{% url 'store:cart_remove' item.product.id %}">{% csrf_token %}<button class="text-button" type="submit">Remove</button></form>
+          </article>
+        {% endfor %}
+      </div>
+      <aside class="order-summary"><p class="eyebrow">SUMMARY</p><div class="summary-line"><span>Subtotal</span><strong>UGX {{ cart.total|intcomma }}</strong></div><p class="summary-note">Shipping and any applicable taxes will be confirmed with your order.</p><a class="button button-full" href="{% url 'store:checkout' %}">Continue to checkout</a></aside>
+    </div>
+  {% endif %}
+{% endblock %}

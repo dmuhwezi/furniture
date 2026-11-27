@@ -1,0 +1,20 @@
+{% extends "store/base.html" %}
+{% load humanize %}
+{% block title %}Checkout | Modern Furniture{% endblock %}
+{% block content %}
+  <section class="page-heading"><p class="eyebrow">ALMOST YOURS</p><h1>Checkout</h1><p>This places an order request. Payment is not collected on this site.</p></section>
+  <div class="cart-layout checkout-layout">
+    <form method="post" class="checkout-form">
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>
+      {% endfor %}
+      {% if form.non_field_errors %}<div class="field-error">{{ form.non_field_errors }}</div>{% endif %}
+      <button class="button" type="submit">Place order request</button>
+    </form>
+    <aside class="order-summary"><p class="eyebrow">ORDER SUMMARY</p>
+      {% for item in cart %}<div class="summary-line"><span>{{ item.quantity }} × {{ item.product.name }}</span><strong>UGX {{ item.line_total|intcomma }}</strong></div>{% endfor %}
+      <div class="summary-line summary-total"><span>Total</span><strong>UGX {{ total|intcomma }}</strong></div>
+    </aside>
+  </div>
+{% endblock %}

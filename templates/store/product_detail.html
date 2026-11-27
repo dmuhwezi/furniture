@@ -1,0 +1,49 @@
+{% extends "store/base.html" %}
+{% load humanize %}
+{% block title %}{{ product.name }} | Modern Furniture{% endblock %}
+{% block extra_head %}
+  {% if product.model_3d %}
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js"></script>
+  {% endif %}
+{% endblock %}
+{% block content %}
+  <div class="breadcrumbs"><a href="{% url 'store:product_list' %}">Shop</a> / {{ product.category.name }} / {{ product.name }}</div>
+  <section class="detail-layout">
+    <div>
+      {% if product.model_3d %}
+        <div class="detail-image product-3d-stage">
+          <model-viewer
+            src="{{ product.model_3d.url }}"
+            alt="Interactive 3D model of {{ product.name }}"
+            camera-controls
+            touch-action="pan-y"
+            auto-rotate
+            rotation-per-second="20deg"
+            shadow-intensity="1"
+            environment-image="neutral"
+            {% if product.image_url %}poster="{{ product.image_url }}"{% endif %}
+          ></model-viewer>
+        </div>
+        <p class="viewer-hint"><span aria-hidden="true">↻</span> Drag to rotate · Scroll or pinch to zoom</p>
+      {% else %}
+        <div class="detail-image">
+          {% if product.image_url %}<img src="{{ product.image_url }}" alt="{{ product.name }}">{% else %}<div class="image-placeholder"><span>{{ product.category.name }}</span></div>{% endif %}
+        </div>
+      {% endif %}
+    </div>
+    <div class="detail-copy">
+      <p class="eyebrow">{{ product.category.name }}</p>
+      <h1>{{ product.name }}</h1>
+      <p class="detail-price">UGX {{ product.price|intcomma }}{% if product.on_sale %} <del class="detail-old-price">UGX {{ product.compare_at_price|intcomma }}</del>{% endif %}</p>
+      <p class="description">{{ product.description|linebreaksbr }}</p>
+      {% if product.stock %}
+        <p class="stock-note">{{ product.stock }} in stock</p>
+        <form class="add-form" method="post" action="{% url 'store:cart_add' product.id %}">
+          {% csrf_token %}
+          <label for="quantity">Quantity</label><input id="quantity" name="quantity" type="number" value="1" min="1" max="{{ product.stock }}">
+          <button class="button" type="submit">Add to cart</button>
+        </form>
+      {% else %}<p class="stock-note">Currently out of stock</p>{% endif %}
+    </div>
+  </section>
+{% endblock %}

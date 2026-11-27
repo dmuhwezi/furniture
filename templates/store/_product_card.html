@@ -1,0 +1,23 @@
+{% load humanize %}
+<article class="product-card h-100">
+  <div class="product-visual">
+    <a class="product-image" href="{{ product.get_absolute_url }}" aria-label="View {{ product.name }}">
+      {% if product.image_url %}<img src="{{ product.image_url }}" alt="{{ product.name }}" loading="lazy">{% else %}<div class="image-placeholder"><span>{{ product.category.name }}</span></div>{% endif %}
+    </a>
+    {% if show_sale and product.on_sale %}<span class="product-badge">SPECIAL PRICE</span>{% elif product.featured %}<span class="product-badge product-badge-light">FEATURED</span>{% endif %}
+    <button class="favorite-button" type="button" data-favorite="{{ product.id }}" aria-label="Add {{ product.name }} to favorites" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 4.2-8.8 10-8.8 10s-8.8-5.8-8.8-10a4.7 4.7 0 0 1 8.8-2.3 4.7 4.7 0 0 1 8.8 2.3Z"/></svg>
+    </button>
+  </div>
+  <div class="product-info">
+    <div class="product-info-top">
+      <div><p class="eyebrow">{{ product.category.name }}</p><h3><a href="{{ product.get_absolute_url }}">{{ product.name }}</a></h3></div>
+      <div class="product-prices"><p class="price">UGX {{ product.price|intcomma }}</p>{% if product.on_sale %}<del>UGX {{ product.compare_at_price|intcomma }}</del>{% endif %}</div>
+    </div>
+    <form method="post" action="{% url 'store:cart_add' product.id %}" class="quick-add">
+      {% csrf_token %}
+      <input type="hidden" name="quantity" value="1">
+      <button type="submit" class="btn btn-add">Add to cart <span aria-hidden="true">+</span></button>
+    </form>
+  </div>
+</article>

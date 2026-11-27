@@ -1,0 +1,87 @@
+{% extends "store/base.html" %}
+{% block title %}{% if search_query %}Search: {{ search_query }} | {% endif %}Modern Furniture{% endblock %}
+{% block content %}
+  <section class="hero-banner">
+    <div class="container hero-content">
+      <p class="eyebrow hero-eyebrow">A HOME, MORE YOU</p>
+      <h1>Live beautifully.<br><em>Every day.</em></h1>
+      <p class="hero-description">Considered furniture and timeless details to make your space feel like home.</p>
+      <a class="btn btn-forest hero-cta" href="#collection">Explore the collection <span aria-hidden="true">→</span></a>
+      <form class="hero-search" method="get" action="{% url 'store:product_list' %}" role="search">
+        <label class="visually-hidden" for="furniture-search">Search furniture</label>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+        <input id="furniture-search" name="q" type="search" value="{{ search_query }}" placeholder="What are you looking for?" autocomplete="off">
+        <label class="visually-hidden" for="category-search">Search in a category</label>
+        <select id="category-search" name="category" aria-label="Search in a category">
+          <option value="">All categories</option>
+          {% for category in categories %}
+            <option value="{{ category.slug }}" {% if selected_category_slug == category.slug %}selected{% endif %}>{{ category.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit">Search</button>
+      </form>
+    </div>
+    <div class="hero-caption"><span>01</span> Thoughtful design, made to last</div>
+  </section>
+
+  {% if search_query %}
+    <section class="container search-results-heading">
+      <p class="eyebrow">YOUR SEARCH</p>
+      <h2>Results for “{{ search_query }}”</h2>
+    </section>
+  {% else %}
+    <section class="container feature-section" id="featured">
+      <div class="section-heading">
+        <div><p class="eyebrow">HANDPICKED FOR YOU</p><h2>Featured furniture</h2></div>
+        <a class="section-link" href="#collection">View all furniture <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="row g-4 product-grid">
+        {% for product in featured_products %}
+          <div class="col-6 col-lg-3">{% include "store/_product_card.html" with product=product %}</div>
+        {% empty %}
+          <div class="col-12"><p class="section-empty">Our featured collection is being curated. Visit the shop to explore what’s available.</p></div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="offer-band" id="offers">
+      <div class="container">
+        <div class="section-heading offer-heading">
+          <div><p class="eyebrow">A LITTLE SOMETHING EXTRA</p><h2>Special offers</h2></div>
+          <span class="offer-note">Good finds, even better prices.</span>
+        </div>
+        <div class="row g-4 product-grid">
+          {% for product in offer_products %}
+            <div class="col-6 col-lg-3">{% include "store/_product_card.html" with product=product show_sale=True %}</div>
+          {% empty %}
+            <div class="col-12"><p class="section-empty">Special offers are on their way. Check back soon for something lovely.</p></div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="container collection-section" id="collection">
+    <div class="section-heading collection-heading">
+      <div><p class="eyebrow">{% if search_query %}THE RESULTS{% else %}FIND YOUR FAVORITE{% endif %}</p>
+        <h2>{% if current_category %}{{ current_category.name }}{% elif search_query %}Furniture for you{% else %}Shop the collection{% endif %}</h2>
+      </div>
+      <div class="category-pills" aria-label="Filter by category">
+        <a class="category-pill {% if not current_category %}active{% endif %}" href="{% url 'store:product_list' %}{% if search_query %}?q={{ search_query|urlencode }}{% endif %}">All</a>
+        {% for category in categories %}
+          <a class="category-pill {% if current_category == category %}active{% endif %}" href="{% url 'store:category' category.slug %}{% if search_query %}?q={{ search_query|urlencode }}{% endif %}">{{ category.name }}</a>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="row g-4 product-grid" id="collection-products">
+      {% for product in products %}
+        <div class="col-6 col-lg-4" data-product-card data-category="{{ product.category.slug }}" data-search-text="{{ product.name }} {{ product.category.name }} {{ product.description|striptags|lower }}">
+          {% include "store/_product_card.html" with product=product %}
+        </div>
+      {% empty %}
+        <div class="col-12"><div class="section-empty">{% if search_query %}No furniture matched “{{ search_query }}”. Try another search or browse all furniture.{% else %}No furniture here just yet. Check back soon.{% endif %}</div></div>
+      {% endfor %}
+    </div>
+    <p class="live-search-empty d-none" id="live-search-empty" aria-live="polite">No furniture matches your search. Try another word.</p>
+  </section>
+{% endblock %}
