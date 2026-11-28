@@ -59,6 +59,7 @@ a:hover { color: var(--green); }
 .product-visual { position: relative; overflow: hidden; background: var(--cream); }
 .product-image { display: block; overflow: hidden; aspect-ratio: 1 / 1.07; background: var(--cream); }
 .product-image img, .detail-image img, .cart-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
+.product-card-model { display: block; width: 100%; height: 100%; min-height: 180px; --poster-color: transparent; }
 .product-image:hover img { transform: scale(1.035); }
 .image-placeholder { display: grid; width: 100%; height: 100%; min-height: 180px; place-items: center; background: linear-gradient(145deg, #f0ece6, #ddd5cb); color: #6d625a; font: 600 21px "Cormorant Garamond", serif; }
 .product-badge { position: absolute; top: 12px; left: 12px; padding: 6px 10px; background: var(--accent); color: white; font-size: 9px; font-weight: 700; letter-spacing: 1.2px; }

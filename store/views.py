@@ -38,6 +38,11 @@ def product_list(request, slug=None):
     offer_products = Product.objects.filter(
         available=True, stock__gt=0, compare_at_price__gt=F("price")
     ).select_related("category")[:4]
+    has_3d_products = (
+        Product.objects.filter(available=True, stock__gt=0)
+        .exclude(model_3d="")
+        .exists()
+    )
     return render(
         request,
         "store/product_list.html",
@@ -49,6 +54,7 @@ def product_list(request, slug=None):
             "featured_products": featured_products,
             "offer_products": offer_products,
             "search_query": query,
+            "has_3d_products": has_3d_products,
         },
     )
 

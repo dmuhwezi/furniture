@@ -2,7 +2,22 @@
 <article class="product-card h-100">
   <div class="product-visual">
     <a class="product-image" href="{{ product.get_absolute_url }}" aria-label="View {{ product.name }}">
-      {% if product.image_url %}<img src="{{ product.image_url }}" alt="{{ product.name }}" loading="lazy">{% else %}<div class="image-placeholder"><span>{{ product.category.name }}</span></div>{% endif %}
+      {% if product.model_3d %}
+        <model-viewer
+          class="product-card-model"
+          src="{{ product.model_3d.url }}"
+          alt="3D preview of {{ product.name }}"
+          auto-rotate
+          rotation-per-second="20deg"
+          loading="lazy"
+          interaction-prompt="none"
+          {% if product.image_url %}poster="{{ product.image_url }}"{% endif %}
+        ></model-viewer>
+      {% elif product.image_url %}
+        <img src="{{ product.image_url }}" alt="{{ product.name }}" loading="lazy">
+      {% else %}
+        <div class="image-placeholder"><span>{{ product.category.name }}</span></div>
+      {% endif %}
     </a>
     {% if show_sale and product.on_sale %}<span class="product-badge">SPECIAL PRICE</span>{% elif product.featured %}<span class="product-badge product-badge-light">FEATURED</span>{% endif %}
     <button class="favorite-button" type="button" data-favorite="{{ product.id }}" aria-label="Add {{ product.name }} to favorites" aria-pressed="false">

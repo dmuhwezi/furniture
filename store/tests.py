@@ -20,6 +20,7 @@ class StorefrontTests(TestCase):
         response = self.client.get(reverse("store:product_list"))
         self.assertContains(response, "Oak Lounge Chair")
         self.assertContains(response, "UGX 249,000")
+        self.assertNotContains(response, "<model-viewer")
 
         response = self.client.get(
             reverse("store:product_detail", args=[self.product.slug])
@@ -42,6 +43,20 @@ class StorefrontTests(TestCase):
         self.assertContains(response, 'data-viewer-angle="front"')
         self.assertContains(response, 'data-viewer-zoom="in"')
         self.assertContains(response, "data-viewer-variant")
+
+    def test_product_list_previews_uploaded_3d_model(self):
+        self.product.model_3d = "product_models/oak-lounge-chair.glb"
+        self.product.save(update_fields=["model_3d"])
+
+        response = self.client.get(reverse("store:product_list"))
+
+        self.assertContains(response, "<model-viewer")
+        self.assertContains(response, "/media/product_models/oak-lounge-chair.glb")
+        self.assertContains(response, 'loading="lazy"')
+        self.assertContains(
+            response,
+            "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js",
+        )
 
     def test_seeded_demo_prices_are_converted_to_ugx(self):
         response = self.client.get(
