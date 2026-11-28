@@ -52,7 +52,7 @@ a:hover { color: var(--green); }
 .hero-caption span { margin-right: 10px; color: #e5bda9; }
 .feature-section, .collection-section { padding-top: 74px; padding-bottom: 78px; }
 .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 27px; }
-.section-heading h2, .search-results-heading h2 { margin: 0; font: 600 clamp(32px, 4vw, 44px)/1.05 "Cormorant Garamond", serif; letter-spacing: -.2px; }
+.section-heading h2, .search-results-heading h2 { margin: 0; font: 700 clamp(32px, 4vw, 44px)/1.05 "Cormorant Garamond", serif; letter-spacing: -.2px; }
 .section-link { padding-bottom: 4px; border-bottom: 1px solid #c9a995; color: #50443e; font-size: 12px; white-space: nowrap; }
 .section-link span { padding-left: 8px; }
 .product-card { position: relative; display: flex; flex-direction: column; }
@@ -71,9 +71,9 @@ a:hover { color: var(--green); }
 .product-info { display: flex; flex: 1; flex-direction: column; padding: 14px 0 0; }
 .product-info-top { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
 .product-info .eyebrow { margin-bottom: 4px; font-size: 9px; letter-spacing: 1.5px; }
-.product-info h3 { margin: 0; font: 600 21px/1.15 "Cormorant Garamond", serif; }
+.product-info h3 { margin: 0; font: 700 21px/1.15 "Cormorant Garamond", serif; }
 .product-prices { display: flex; flex: 0 0 auto; align-items: baseline; gap: 7px; }
-.price { margin: 2px 0; color: #8c563e; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.price { margin: 2px 0; color: #75452f; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .product-prices del { color: var(--muted); font-size: 11px; }
 .quick-add { margin-top: auto; padding-top: 13px; }
 .btn-add { display: flex; width: 100%; justify-content: space-between; padding: 9px 11px; border: 1px solid #cfc4b4; border-radius: 0; background: transparent; color: var(--ink); font-size: 11px; font-weight: 600; letter-spacing: .25px; }
@@ -82,6 +82,15 @@ a:hover { color: var(--green); }
 .offer-band { padding: 68px 0 74px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: #f0ece6; }
 .offer-heading { margin-bottom: 26px; }
 .offer-note { padding-bottom: 4px; color: var(--muted); font-size: 12px; }
+.weekend-drop-popup { position: fixed; top: 16px; right: 16px; z-index: 1080; width: min(390px, calc(100vw - 32px)); padding: 22px 48px 20px 22px; border: 1px solid #d5c7b8; background: var(--white); box-shadow: 0 12px 36px rgba(45, 43, 41, .2); }
+.weekend-drop-popup[hidden] { display: none; }
+.weekend-drop-popup .eyebrow { margin-bottom: 3px; color: var(--accent); }
+.weekend-drop-popup h2 { margin: 0; font: 700 28px/1.1 "Cormorant Garamond", serif; }
+.weekend-drop-popup p:not(.eyebrow) { margin: 8px 0 11px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.weekend-drop-popup > a { color: #825139; font-size: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.weekend-drop-popup > a span { padding-left: 5px; }
+.weekend-drop-close { position: absolute; top: 8px; right: 10px; display: grid; width: 32px; height: 32px; place-items: center; border: 0; background: transparent; color: var(--ink); cursor: pointer; font: 400 26px/1 "Source Sans 3", sans-serif; }
+.weekend-drop-close:hover { color: var(--accent); }
 .section-empty { margin: 0; padding: 24px; border: 1px solid var(--line); background: rgba(255,254,250,.8); color: var(--muted); font-size: 13px; }
 .search-results-heading { padding-top: 48px; }
 .collection-section { padding-top: 68px; }
@@ -113,7 +122,7 @@ a:hover { color: var(--green); }
 .viewer-hint span { margin-right: 5px; color: var(--accent); font-size: 15px; }
 .detail-copy { max-width: 430px; }
 .detail-copy h1 { margin: 8px 0 12px; font: 600 clamp(40px, 4vw, 58px)/1 "Cormorant Garamond", serif; }
-.detail-price { font-size: 20px; font-weight: 600; }
+.detail-price { color: #75452f; font-size: 23px; font-weight: 700; }
 .description { margin: 26px 0; color: #665c50; }
 .stock-note { color: var(--green); font-size: 12px; }
 .add-form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 22px; }
@@ -175,6 +184,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .order-summary { max-width: none; }
 }
 @media (max-width: 575.98px) {
+  .weekend-drop-popup { top: 10px; right: 10px; width: calc(100vw - 20px); }
   .site-nav { min-height: 68px; }
   .brand-mark { width: 35px; height: 35px; }
   .hero-banner { min-height: 490px; align-items: flex-start; background-position: 62% center; }
@@ -193,7 +203,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .feature-section .section-heading, .offer-heading { flex-direction: column; gap: 10px; }
   .section-link { font-size: 11px; }
   .product-info-top { display: block; }
-  .product-info h3 { font-size: 15px; }
+  .product-info h3 { font-size: 16px; }
   .product-prices { margin-top: 5px; }
   .quick-add { margin-top: 8px; }
   .btn-add { padding: 8px; font-size: 10px; }

@@ -1,4 +1,23 @@
 document.addEventListener("DOMContentLoaded", () => {
+  const weekendDrop = document.querySelector("[data-weekend-drop]");
+  const weekendDropClose = document.querySelector("[data-weekend-drop-close]");
+  const weekendDropStorageKey = "modern-furniture-weekend-drop-dismissed";
+  if (weekendDrop && weekendDropClose) {
+    try {
+      weekendDrop.hidden = sessionStorage.getItem(weekendDropStorageKey) === "true";
+    } catch {
+      // The announcement can still be dismissed for this page view.
+    }
+    weekendDropClose.addEventListener("click", () => {
+      weekendDrop.hidden = true;
+      try {
+        sessionStorage.setItem(weekendDropStorageKey, "true");
+      } catch {
+        // The announcement remains dismissed until the page is reloaded.
+      }
+    });
+  }
+
   const favoriteButtons = document.querySelectorAll("[data-favorite]");
   const favoriteStorageKey = "modern-furniture-favorites";
   let favorites = [];

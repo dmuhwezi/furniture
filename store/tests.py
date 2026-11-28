@@ -85,6 +85,33 @@ class StorefrontTests(TestCase):
         self.assertContains(response, "UGX 1,250,000")
         self.assertTrue(table.on_sale)
 
+    def test_weekend_room_drop_is_shown_for_discounted_products(self):
+        Product.objects.create(
+            category=self.category,
+            name="Weekend Side Table",
+            slug="weekend-side-table",
+            description="A small table for your living room.",
+            price="1000000",
+            compare_at_price="1250000",
+            stock=2,
+        )
+
+        response = self.client.get(reverse("store:product_list"))
+
+        self.assertContains(response, 'data-weekend-drop')
+        self.assertContains(response, "Weekend Room Drop")
+        self.assertContains(response, 'aria-label="Close weekend room drop announcement"')
+        self.assertContains(response, "WEEKEND DROP")
+        self.assertContains(response, "UGX 1,000,000")
+        self.assertContains(response, "UGX 1,250,000")
+
+    def test_weekend_room_drop_popup_is_hidden_without_discounted_products(self):
+        Product.objects.update(compare_at_price=None)
+
+        response = self.client.get(reverse("store:product_list"))
+
+        self.assertNotContains(response, 'data-weekend-drop')
+
     def test_category_search_filters_products_and_preserves_selection(self):
         living = Category.objects.create(name="Test Living", slug="test-living")
         Product.objects.create(

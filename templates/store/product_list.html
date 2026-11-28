@@ -6,6 +6,15 @@
   {% endif %}
 {% endblock %}
 {% block content %}
+  {% if offer_products %}
+    <aside class="weekend-drop-popup" data-weekend-drop aria-labelledby="weekend-drop-title">
+      <button class="weekend-drop-close" type="button" data-weekend-drop-close aria-label="Close weekend room drop announcement">×</button>
+      <p class="eyebrow">A LIMITED-TIME OFFER</p>
+      <h2 id="weekend-drop-title">Weekend Room Drop</h2>
+      <p>Prices are down on selected furniture. Find your room refresh for less.</p>
+      <a href="#offers">Shop the drop <span aria-hidden="true">→</span></a>
+    </aside>
+  {% endif %}
   <section class="hero-banner">
     <div class="container hero-content">
       <p class="eyebrow hero-eyebrow">A HOME, MORE YOU</p>
@@ -52,12 +61,12 @@
     <section class="offer-band" id="offers">
       <div class="container">
         <div class="section-heading offer-heading">
-          <div><p class="eyebrow">A LITTLE SOMETHING EXTRA</p><h2>Special offers</h2></div>
-          <span class="offer-note">Good finds, even better prices.</span>
+          <div><p class="eyebrow">A LITTLE SOMETHING EXTRA</p><h2>Weekend Room Drop</h2></div>
+          <span class="offer-note">Reduced prices on selected pieces, while they last.</span>
         </div>
         <div class="row g-4 product-grid">
           {% for product in offer_products %}
-            <div class="col-6 col-lg-3">{% include "store/_product_card.html" with product=product show_sale=True %}</div>
+            <div class="col-6 col-lg-3">{% include "store/_product_card.html" with product=product %}</div>
           {% empty %}
             <div class="col-12"><p class="section-empty">Special offers are on their way. Check back soon for something lovely.</p></div>
           {% endfor %}

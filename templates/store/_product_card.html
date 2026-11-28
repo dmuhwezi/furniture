@@ -19,7 +19,7 @@
         <div class="image-placeholder"><span>{{ product.category.name }}</span></div>
       {% endif %}
     </a>
-    {% if show_sale and product.on_sale %}<span class="product-badge">SPECIAL PRICE</span>{% elif product.featured %}<span class="product-badge product-badge-light">FEATURED</span>{% endif %}
+    {% if product.on_sale %}<span class="product-badge">WEEKEND DROP</span>{% elif product.featured %}<span class="product-badge product-badge-light">FEATURED</span>{% endif %}
     <button class="favorite-button" type="button" data-favorite="{{ product.id }}" aria-label="Add {{ product.name }} to favorites" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 4.2-8.8 10-8.8 10s-8.8-5.8-8.8-10a4.7 4.7 0 0 1 8.8-2.3 4.7 4.7 0 0 1 8.8 2.3Z"/></svg>
     </button>
