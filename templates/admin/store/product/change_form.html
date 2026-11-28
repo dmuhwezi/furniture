@@ -1,0 +1,31 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+
+{% block after_related_objects %}
+  {{ block.super }}
+  {% if original and original.model_generation_task_id %}
+    <div class="module aligned" id="model-generation-status" aria-live="polite"
+         data-status-url="{% url 'admin:store_product_generation_status' original.pk %}"
+         data-status="{{ original.model_generation_status }}">
+      <h2>3D model generation</h2>
+      <div class="form-row">
+        <div>
+          <strong data-generation-progress>{{ original.model_generation_status }}{% if original.model_generation_status == "IN_PROGRESS" %} - {{ original.model_generation_progress }}%{% endif %}</strong>
+          <p data-generation-error>{{ original.model_generation_error }}</p>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+  {% if original %}
+    <script src="{% static 'store/admin_model_generation.js' %}" defer></script>
+  {% endif %}
+{% endblock %}
+
+{% block submit_buttons_bottom %}
+  {{ block.super }}
+  {% if original and has_change_permission %}
+    <div class="submit-row">
+      <input type="submit" value="Generate 3D model" name="_generate_3d_model" class="default">
+    </div>
+  {% endif %}
+{% endblock %}
