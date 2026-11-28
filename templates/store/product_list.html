@@ -6,22 +6,11 @@
   {% endif %}
 {% endblock %}
 {% block content %}
-  {% if offer_products %}
-    <aside class="weekend-drop-popup" data-weekend-drop aria-labelledby="weekend-drop-title">
-      <button class="weekend-drop-close" type="button" data-weekend-drop-close aria-label="Close weekend room drop announcement">×</button>
-      <p class="eyebrow">A LIMITED-TIME OFFER</p>
-      <h2 id="weekend-drop-title">Weekend Room Drop</h2>
-      <p>Prices are down on selected furniture. Find your room refresh for less.</p>
-      <a href="#offers">Shop the drop <span aria-hidden="true">→</span></a>
-    </aside>
-  {% endif %}
-  <section class="hero-banner">
-    <div class="container hero-content">
-      <p class="eyebrow hero-eyebrow">A HOME, MORE YOU</p>
-      <h1>Live beautifully.<br><em>Every day.</em></h1>
-      <p class="hero-description">Considered furniture and timeless details to make your space feel like home.</p>
-      <a class="btn btn-forest hero-cta" href="#collection">Explore the collection <span aria-hidden="true">→</span></a>
-      <form class="hero-search" method="get" action="{% url 'store:product_list' %}" role="search">
+  {% if search_query %}
+    <section class="container search-results-heading">
+      <p class="eyebrow">SEARCH RESULTS</p>
+      <h2>Results for “{{ search_query }}”</h2>
+      <form class="hero-search search-results-form" method="get" action="{% url 'store:product_list' %}" role="search">
         <label class="visually-hidden" for="furniture-search">Search furniture</label>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
         <input id="furniture-search" name="q" type="search" value="{{ search_query }}" placeholder="What are you looking for?" autocomplete="off">
@@ -34,16 +23,86 @@
         </select>
         <button type="submit">Search</button>
       </form>
-    </div>
-    <div class="hero-caption"><span>01</span> Thoughtful design, made to last</div>
-  </section>
-
-  {% if search_query %}
-    <section class="container search-results-heading">
-      <p class="eyebrow">YOUR SEARCH</p>
-      <h2>Results for “{{ search_query }}”</h2>
     </section>
   {% else %}
+    {% if offer_products %}
+      <aside class="weekend-drop-popup" data-weekend-drop aria-labelledby="weekend-drop-title">
+        <button class="weekend-drop-close" type="button" data-weekend-drop-close aria-label="Close weekend room drop announcement">×</button>
+        <p class="eyebrow">A LIMITED-TIME OFFER</p>
+        <h2 id="weekend-drop-title">Weekend Room Drop</h2>
+        <p>Prices are down on selected furniture. Find your room refresh for less.</p>
+        <a href="#offers">Shop the drop <span aria-hidden="true">→</span></a>
+      </aside>
+    {% endif %}
+    <section class="hero-banner">
+      <div class="hero-room-carousel" role="region" aria-roledescription="carousel" aria-label="Room inspiration">
+        <div class="room-carousel-track">
+          <div class="room-carousel-group">
+            <figure class="room-carousel-slide">
+              <img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&amp;fit=crop&amp;w=1200&amp;q=85" alt="Warm, modern living room">
+              <figcaption>Living room</figcaption>
+            </figure>
+            <figure class="room-carousel-slide">
+              <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&amp;fit=crop&amp;w=1200&amp;q=85" alt="Elegant dining room with a set table">
+              <figcaption>Dining room</figcaption>
+            </figure>
+            <figure class="room-carousel-slide">
+              <img src="https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&amp;fit=crop&amp;w=1200&amp;q=85" alt="Calm bedroom with natural textures">
+              <figcaption>Bedroom</figcaption>
+            </figure>
+            <figure class="room-carousel-slide">
+              <img src="https://images.unsplash.com/photo-1600210492493-0946911123ea?auto=format&amp;fit=crop&amp;w=1200&amp;q=85" alt="Relaxed outdoor living space">
+              <figcaption>Outdoor living</figcaption>
+            </figure>
+            <figure class="room-carousel-slide">
+              <img src="https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&amp;fit=crop&amp;w=1200&amp;q=85" alt="Bright home office with a desk and chair">
+              <figcaption>Home office</figcaption>
+            </figure>
+          </div>
+          <div class="room-carousel-group" aria-hidden="true">
+            <figure class="room-carousel-slide">
+              <img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&amp;fit=crop&amp;w=1200&amp;q=85" alt="">
+              <figcaption>Living room</figcaption>
+            </figure>
+            <figure class="room-carousel-slide">
+              <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&amp;fit=crop&amp;w=1200&amp;q=85" alt="">
+              <figcaption>Dining room</figcaption>
+            </figure>
+            <figure class="room-carousel-slide">
+              <img src="https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&amp;fit=crop&amp;w=1200&amp;q=85" alt="">
+              <figcaption>Bedroom</figcaption>
+            </figure>
+            <figure class="room-carousel-slide">
+              <img src="https://images.unsplash.com/photo-1600210492493-0946911123ea?auto=format&amp;fit=crop&amp;w=1200&amp;q=85" alt="">
+              <figcaption>Outdoor living</figcaption>
+            </figure>
+            <figure class="room-carousel-slide">
+              <img src="https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&amp;fit=crop&amp;w=1200&amp;q=85" alt="">
+              <figcaption>Home office</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+      <div class="hero-content">
+        <p class="eyebrow hero-eyebrow">A HOME, MORE YOU</p>
+        <h1>Live beautifully.<br><em>Every day.</em></h1>
+        <p class="hero-description">Considered furniture and timeless details to make your space feel like home.</p>
+        <a class="btn btn-forest hero-cta" href="#collection">Explore the collection <span aria-hidden="true">→</span></a>
+        <form class="hero-search" method="get" action="{% url 'store:product_list' %}" role="search">
+          <label class="visually-hidden" for="furniture-search">Search furniture</label>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+          <input id="furniture-search" name="q" type="search" value="{{ search_query }}" placeholder="What are you looking for?" autocomplete="off">
+          <label class="visually-hidden" for="category-search">Search in a category</label>
+          <select id="category-search" name="category" aria-label="Search in a category">
+            <option value="">All categories</option>
+            {% for category in categories %}
+              <option value="{{ category.slug }}" {% if selected_category_slug == category.slug %}selected{% endif %}>{{ category.name }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit">Search</button>
+        </form>
+      </div>
+    </section>
     <section class="container feature-section" id="featured">
       <div class="section-heading">
         <div><p class="eyebrow">HANDPICKED FOR YOU</p><h2>Featured furniture</h2></div>
@@ -51,7 +110,7 @@
       </div>
       <div class="row g-4 product-grid">
         {% for product in featured_products %}
-          <div class="col-6 col-lg-3">{% include "store/_product_card.html" with product=product %}</div>
+          <div class="col-6 col-lg-4 col-xl-3">{% include "store/_product_card.html" with product=product %}</div>
         {% empty %}
           <div class="col-12"><p class="section-empty">Our featured collection is being curated. Visit the shop to explore what’s available.</p></div>
         {% endfor %}
@@ -66,7 +125,7 @@
         </div>
         <div class="row g-4 product-grid">
           {% for product in offer_products %}
-            <div class="col-6 col-lg-3">{% include "store/_product_card.html" with product=product %}</div>
+            <div class="col-6 col-lg-4 col-xl-3">{% include "store/_product_card.html" with product=product %}</div>
           {% empty %}
             <div class="col-12"><p class="section-empty">Special offers are on their way. Check back soon for something lovely.</p></div>
           {% endfor %}

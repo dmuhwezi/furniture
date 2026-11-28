@@ -20,6 +20,16 @@ class StorefrontTests(TestCase):
         response = self.client.get(reverse("store:product_list"))
         self.assertContains(response, "Oak Lounge Chair")
         self.assertContains(response, "UGX 249,000")
+        self.assertContains(response, 'aria-label="Room inspiration"')
+        self.assertEqual(response.content.count(b'class="room-carousel-slide"'), 10)
+        for photo_id in (
+            "photo-1600210492486-724fe5c67fb0",
+            "photo-1600607687939-ce8a6c25118c",
+            "photo-1616486338812-3dadae4b4ace",
+            "photo-1600210492493-0946911123ea",
+            "photo-1497366754035-f200968a6e72",
+        ):
+            self.assertContains(response, photo_id)
         self.assertNotContains(response, "<model-viewer")
 
         response = self.client.get(
@@ -81,6 +91,9 @@ class StorefrontTests(TestCase):
         self.assertContains(response, "Walnut Side Table")
         self.assertNotContains(response, "Oak Lounge Chair")
         self.assertContains(response, "Results for “walnut”")
+        self.assertNotContains(response, 'class="hero-banner"')
+        self.assertContains(response, f'href="{table.get_absolute_url()}"')
+        self.assertContains(response, 'value="walnut"')
         self.assertContains(response, "UGX 1,000,000")
         self.assertContains(response, "UGX 1,250,000")
         self.assertTrue(table.on_sale)
@@ -179,3 +192,28 @@ class StorefrontTests(TestCase):
 
         self.assertRedirects(response, reverse("store:cart_detail"))
         self.assertFalse(Order.objects.exists())
+
+    def test_ajax_cart_update_recalculates_line_and_cart_totals(self):
+        self.client.post(
+            reverse("store:cart_add", args=[self.product.id]), {"quantity": 1}
+        )
+
+        response = self.client.post(
+            reverse("store:cart_update", args=[self.product.id]),
+            {"quantity": 2},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "quantity": 2,
+                "line_total": "498000",
+                "cart_total": "498000",
+                "cart_count": 2,
+            },
+        )
+        self.assertContains(
+            self.client.get(reverse("store:cart_detail")), "UGX 498,000"
+        )

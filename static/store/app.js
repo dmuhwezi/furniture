@@ -1,4 +1,158 @@
 document.addEventListener("DOMContentLoaded", () => {
+  const revealTargets = document.querySelectorAll(
+    ".feature-section, .offer-band, .collection-section, .search-results-heading, .page-heading, .detail-layout, .cart-layout, .checkout-layout, .confirmation, .empty-state, .messages, .product-grid > *",
+  );
+  if ("IntersectionObserver" in window) {
+    const revealObserver = new IntersectionObserver(
+      (entries, observer) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        });
+      },
+      { threshold: 0.1, rootMargin: "0px 0px -40px 0px" },
+    );
+    revealTargets.forEach((target) => {
+      target.classList.add("scroll-reveal");
+      revealObserver.observe(target);
+    });
+  }
+
+  const cartRows = [...document.querySelectorAll("[data-cart-item]")];
+  if (cartRows.length) {
+    const subtotal = document.querySelector("[data-cart-subtotal]");
+    const cartStatus = document.querySelector("[data-cart-status]");
+    const checkoutLink = document.querySelector("[data-cart-checkout]");
+    const cartCount = document.querySelector("[data-cart-count]");
+    const formatUgx = (amount) =>
+      new Intl.NumberFormat("en-US").format(BigInt(amount));
+    const getQuantity = (input) => {
+      if (!/^\d+$/.test(input.value)) return null;
+      const quantity = Number(input.value);
+      const max = Number(input.max);
+      return Number.isSafeInteger(quantity) &&
+        quantity >= 1 &&
+        (!input.max || quantity <= max)
+        ? quantity
+        : null;
+    };
+    const updateDisplayedTotals = () => {
+      let total = 0n;
+      cartRows.forEach((row) => {
+        const input = row.querySelector("[data-cart-quantity]");
+        const quantity = getQuantity(input) || Number(input.dataset.savedQuantity);
+        const lineTotal = BigInt(row.dataset.unitPrice) * BigInt(quantity);
+        row.querySelector("[data-cart-line-total]").textContent =
+          `UGX ${formatUgx(lineTotal)}`;
+        total += lineTotal;
+      });
+      if (subtotal) subtotal.textContent = `UGX ${formatUgx(total)}`;
+    };
+
+    let cartSaveQueue = Promise.resolve();
+    const saveQuantity = (row, input) => {
+      const form = input.closest("form");
+      const save = cartSaveQueue.then(async () => {
+        const quantity = getQuantity(input);
+        if (!quantity) {
+          if (cartStatus) {
+            cartStatus.textContent = "Enter a quantity within the available stock.";
+            cartStatus.classList.add("cart-update-error");
+          }
+          input.value = input.dataset.savedQuantity;
+          updateDisplayedTotals();
+          return false;
+        }
+        if (String(quantity) === input.dataset.savedQuantity) return true;
+
+        if (cartStatus) {
+          cartStatus.textContent = "Updating your cart…";
+          cartStatus.classList.remove("cart-update-error");
+        }
+        try {
+          const response = await fetch(form.action, {
+            method: "POST",
+            body: new FormData(form),
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+          });
+          let result;
+          try {
+            result = await response.json();
+          } catch {
+            throw new Error("Could not read the cart update. Please try again.");
+          }
+          if (!response.ok) {
+            throw new Error(result.error || "Could not update your cart.");
+          }
+          if (result.removed) {
+            window.location.reload();
+            return true;
+          }
+
+          input.dataset.savedQuantity = String(result.quantity);
+          input.value = String(result.quantity);
+          row.querySelector("[data-cart-line-total]").textContent =
+            `UGX ${formatUgx(result.line_total)}`;
+          if (subtotal) {
+            subtotal.textContent = `UGX ${formatUgx(result.cart_total)}`;
+          }
+          if (cartCount) cartCount.textContent = String(result.cart_count);
+          if (cartStatus) cartStatus.textContent = "Cart updated.";
+          updateDisplayedTotals();
+          return true;
+        } catch (error) {
+          input.value = input.dataset.savedQuantity;
+          updateDisplayedTotals();
+          if (cartStatus) {
+            cartStatus.textContent = error.message;
+            cartStatus.classList.add("cart-update-error");
+          }
+          return false;
+        }
+      });
+      cartSaveQueue = save.then(() => undefined);
+      return save;
+    };
+
+    cartRows.forEach((row) => {
+      const input = row.querySelector("[data-cart-quantity]");
+      const form = input.closest("form");
+      input.addEventListener("input", updateDisplayedTotals);
+      input.addEventListener("change", () => {
+        saveQuantity(row, input);
+      });
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        saveQuantity(row, input);
+      });
+    });
+
+    if (checkoutLink) {
+      checkoutLink.addEventListener("click", async (event) => {
+        const hasUnsavedChanges = cartRows.some((row) => {
+          const input = row.querySelector("[data-cart-quantity]");
+          const quantity = getQuantity(input);
+          return !quantity || String(quantity) !== input.dataset.savedQuantity;
+        });
+        if (!hasUnsavedChanges) return;
+
+        event.preventDefault();
+        checkoutLink.setAttribute("aria-disabled", "true");
+        const saved = await Promise.all(
+          cartRows.map((row) =>
+            saveQuantity(row, row.querySelector("[data-cart-quantity]")),
+          ),
+        );
+        if (saved.every(Boolean)) {
+          window.location.assign(checkoutLink.href);
+        } else {
+          checkoutLink.removeAttribute("aria-disabled");
+        }
+      });
+    }
+  }
+
   const weekendDrop = document.querySelector("[data-weekend-drop]");
   const weekendDropClose = document.querySelector("[data-weekend-drop-close]");
   const weekendDropStorageKey = "modern-furniture-weekend-drop-dismissed";

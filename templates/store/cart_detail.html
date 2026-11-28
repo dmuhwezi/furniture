@@ -9,16 +9,16 @@
     <div class="cart-layout">
       <div class="cart-items">
         {% for item in cart %}
-          <article class="cart-row">
+          <article class="cart-row" data-cart-item data-unit-price="{{ item.product.price }}">
             <a class="cart-thumb" href="{{ item.product.get_absolute_url }}">{% if item.product.image_url %}<img src="{{ item.product.image_url }}" alt="{{ item.product.name }}">{% else %}<div class="image-placeholder"><span>{{ item.product.category.name }}</span></div>{% endif %}</a>
             <div class="cart-product"><p class="eyebrow">{{ item.product.category.name }}</p><h2><a href="{{ item.product.get_absolute_url }}">{{ item.product.name }}</a></h2><p>UGX {{ item.product.price|intcomma }} each</p></div>
-            <form method="post" action="{% url 'store:cart_update' item.product.id %}" class="quantity-form">{% csrf_token %}<label class="sr-only" for="qty-{{ item.product.id }}">Quantity</label><input id="qty-{{ item.product.id }}" name="quantity" type="number" min="1" max="{{ item.product.stock }}" value="{{ item.quantity }}"><button class="text-button" type="submit">Update</button></form>
-            <strong>UGX {{ item.line_total|intcomma }}</strong>
+            <form method="post" action="{% url 'store:cart_update' item.product.id %}" class="quantity-form">{% csrf_token %}<label class="sr-only" for="qty-{{ item.product.id }}">Quantity</label><input id="qty-{{ item.product.id }}" name="quantity" type="number" min="1" max="{{ item.product.stock }}" value="{{ item.quantity }}" data-cart-quantity data-saved-quantity="{{ item.quantity }}"><button class="text-button" type="submit">Update</button></form>
+            <strong data-cart-line-total>UGX {{ item.line_total|intcomma }}</strong>
             <form method="post" action="{% url 'store:cart_remove' item.product.id %}">{% csrf_token %}<button class="text-button" type="submit">Remove</button></form>
           </article>
         {% endfor %}
       </div>
-      <aside class="order-summary"><p class="eyebrow">SUMMARY</p><div class="summary-line"><span>Subtotal</span><strong>UGX {{ cart.total|intcomma }}</strong></div><p class="summary-note">Shipping and any applicable taxes will be confirmed with your order.</p><a class="button button-full" href="{% url 'store:checkout' %}">Continue to checkout</a></aside>
+      <aside class="order-summary"><p class="eyebrow">SUMMARY</p><div class="summary-line"><span>Subtotal</span><strong data-cart-subtotal>UGX {{ cart.total|intcomma }}</strong></div><p class="summary-note">Shipping and any applicable taxes will be confirmed with your order.</p><p class="cart-update-status" data-cart-status aria-live="polite"></p><a class="button button-full" href="{% url 'store:checkout' %}" data-cart-checkout>Continue to checkout</a></aside>
     </div>
   {% endif %}
 {% endblock %}

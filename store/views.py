@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import F, Q
-from django.http import HttpResponseBadRequest
+from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -89,17 +89,46 @@ def cart_add(request, product_id):
 @require_POST
 def cart_update(request, product_id):
     product = get_object_or_404(Product, id=product_id, available=True)
+    is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
     try:
         quantity = int(request.POST.get("quantity", 1))
     except (TypeError, ValueError):
+        if is_ajax:
+            return JsonResponse({"error": "Quantity must be a whole number."}, status=400)
         return HttpResponseBadRequest("Quantity must be a whole number.")
     if quantity < 1:
         Cart(request).remove(product_id)
     elif quantity > product.stock:
+        if is_ajax:
+            return JsonResponse(
+                {"error": f"Only {product.stock} of this item are in stock."},
+                status=400,
+            )
         messages.error(request, f"Only {product.stock} of this item are in stock.")
     else:
         Cart(request).add(product_id, quantity, replace=True)
+        if is_ajax:
+            cart_items = request.session.get("cart", {}).values()
+            return JsonResponse(
+                {
+                    "quantity": quantity,
+                    "line_total": str(product.price * quantity),
+                    "cart_total": str(Cart(request).total),
+                    "cart_count": sum(int(item_quantity) for item_quantity in cart_items),
+                }
+            )
         messages.success(request, "Cart updated.")
+    if is_ajax:
+        return JsonResponse(
+            {
+                "removed": True,
+                "cart_total": str(Cart(request).total),
+                "cart_count": sum(
+                    int(item_quantity)
+                    for item_quantity in request.session.get("cart", {}).values()
+                ),
+            }
+        )
     return redirect("store:cart_detail")
 
 
