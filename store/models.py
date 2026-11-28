@@ -1,6 +1,10 @@
 from django.core.validators import FileExtensionValidator, MinValueValidator
 from django.db import models
+from django.templatetags.static import static
 from django.urls import reverse
+
+
+PRODUCT_STATIC_3D_MODELS = {"one-sitter": "store/models/one-sitter.glb"}
 
 
 class Category(models.Model):
@@ -51,6 +55,17 @@ class Product(models.Model):
 
     def get_absolute_url(self):
         return reverse("store:product_detail", args=[self.slug])
+
+    @property
+    def has_3d_model(self):
+        return self.slug in PRODUCT_STATIC_3D_MODELS or bool(self.model_3d)
+
+    @property
+    def model_3d_url(self):
+        static_model = PRODUCT_STATIC_3D_MODELS.get(self.slug)
+        if static_model:
+            return static(static_model)
+        return self.model_3d.url if self.model_3d else ""
 
     @property
     def on_sale(self):

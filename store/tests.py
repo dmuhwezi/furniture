@@ -68,6 +68,38 @@ class StorefrontTests(TestCase):
             "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js",
         )
 
+    def test_one_sitter_uses_bundled_model_on_list_and_detail_pages(self):
+        product = Product.objects.create(
+            category=self.category,
+            name="One Sitter",
+            slug="one-sitter",
+            description="A single-seat armchair.",
+            price="500000",
+            stock=1,
+        )
+
+        list_response = self.client.get(reverse("store:product_list"))
+        self.assertContains(
+            list_response, 'src="/static/store/models/one-sitter.glb"'
+        )
+
+        detail_response = self.client.get(
+            reverse("store:product_detail", args=[product.slug])
+        )
+        self.assertContains(
+            detail_response, 'src="/static/store/models/one-sitter.glb"'
+        )
+        self.assertContains(detail_response, "Interactive 3D model of One Sitter")
+
+    def test_about_page_shows_mbarara_location(self):
+        response = self.client.get(reverse("store:about"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="/about/"')
+        self.assertContains(response, "ABOUT MODERN FURNITURE")
+        self.assertContains(response, "Mbarara, Uganda")
+        self.assertContains(response, "Explore Mbarara on Google Maps")
+
     def test_seeded_demo_prices_are_converted_to_ugx(self):
         response = self.client.get(
             reverse("store:product_detail", args=["cove-lounge-chair"])

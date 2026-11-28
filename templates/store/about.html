@@ -1,0 +1,31 @@
+{% extends "store/base.html" %}
+{% block title %}About us | Modern Furniture{% endblock %}
+{% block content %}
+  <section class="container about-page">
+    <div class="about-hero">
+      <p class="eyebrow">ABOUT MODERN FURNITURE</p>
+      <h1>Thoughtful furniture for the way you live.</h1>
+      <p>We believe the right pieces make a house feel more like home. Our collection brings together considered furniture and timeless details for everyday living.</p>
+    </div>
+    <div class="about-panels">
+      <section class="about-card">
+        <p class="eyebrow">OUR APPROACH</p>
+        <h2>Comfort, character, and everyday living.</h2>
+        <p>From a welcoming living room to a calm bedroom, we make it easier to find furniture that feels right for your space.</p>
+      </section>
+      <section class="about-card about-location">
+        <p class="eyebrow">WHERE WE'RE BASED</p>
+        <h2>Mbarara, Uganda</h2>
+        <p>Modern Furniture is based in Mbarara. For directions, explore the city on the map.</p>
+        <a href="https://www.google.com/maps/search/?api=1&amp;query=Mbarara%2C%20Uganda" target="_blank" rel="noopener noreferrer">Explore Mbarara on Google Maps <span aria-hidden="true">→</span></a>
+      </section>
+    </div>
+    <section class="about-cta">
+      <div>
+        <p class="eyebrow">MAKE YOUR SPACE YOURS</p>
+        <h2>Find your next favorite piece.</h2>
+      </div>
+      <a class="button" href="{% url 'store:product_list' %}#collection">Shop the collection <span aria-hidden="true">→</span></a>
+    </section>
+  </section>
+{% endblock %}

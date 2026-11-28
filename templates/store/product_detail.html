@@ -2,7 +2,7 @@
 {% load humanize %}
 {% block title %}{{ product.name }} | Modern Furniture{% endblock %}
 {% block extra_head %}
-  {% if product.model_3d %}
+  {% if product.has_3d_model %}
     <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js"></script>
   {% endif %}
 {% endblock %}
@@ -10,11 +10,11 @@
   <div class="breadcrumbs"><a href="{% url 'store:product_list' %}">Shop</a> / {{ product.category.name }} / {{ product.name }}</div>
   <section class="detail-layout">
     <div>
-      {% if product.model_3d %}
+      {% if product.has_3d_model %}
         <div class="product-viewer" data-product-viewer>
           <div class="detail-image product-3d-stage">
             <model-viewer
-              src="{{ product.model_3d.url }}"
+              src="{{ product.model_3d_url }}"
               alt="Interactive 3D model of {{ product.name }}"
               camera-controls
               touch-action="pan-y"

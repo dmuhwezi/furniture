@@ -7,7 +7,13 @@ from django.views.decorators.http import require_POST
 
 from .cart import Cart
 from .forms import CheckoutForm
-from .models import Category, Order, OrderItem, Product
+from .models import (
+    PRODUCT_STATIC_3D_MODELS,
+    Category,
+    Order,
+    OrderItem,
+    Product,
+)
 
 
 def product_list(request, slug=None):
@@ -40,7 +46,7 @@ def product_list(request, slug=None):
     ).select_related("category")[:4]
     has_3d_products = (
         Product.objects.filter(available=True, stock__gt=0)
-        .exclude(model_3d="")
+        .filter(Q(model_3d__gt="") | Q(slug__in=PRODUCT_STATIC_3D_MODELS))
         .exists()
     )
     return render(
@@ -62,6 +68,10 @@ def product_list(request, slug=None):
 def product_detail(request, slug):
     product = get_object_or_404(Product, slug=slug, available=True)
     return render(request, "store/product_detail.html", {"product": product})
+
+
+def about(request):
+    return render(request, "store/about.html")
 
 
 def cart_detail(request):

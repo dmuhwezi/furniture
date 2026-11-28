@@ -2,10 +2,10 @@
 <article class="product-card h-100">
   <div class="product-visual">
     <a class="product-image" href="{{ product.get_absolute_url }}" aria-label="View {{ product.name }}">
-      {% if product.model_3d %}
+      {% if product.has_3d_model %}
         <model-viewer
           class="product-card-model"
-          src="{{ product.model_3d.url }}"
+          src="{{ product.model_3d_url }}"
           alt="3D preview of {{ product.name }}"
           auto-rotate
           rotation-per-second="20deg"

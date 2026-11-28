@@ -13,7 +13,7 @@ class CategoryAdmin(admin.ModelAdmin):
 class ProductAdmin(admin.ModelAdmin):
     list_display = [
         "name", "category", "price", "compare_at_price", "stock", "featured",
-        "available", "has_3d_model",
+        "available", "model_preview_available",
     ]
     list_filter = ["available", "category"]
     list_editable = ["price", "compare_at_price", "stock", "featured", "available"]
@@ -21,8 +21,8 @@ class ProductAdmin(admin.ModelAdmin):
     search_fields = ["name", "description"]
 
     @admin.display(boolean=True, description="3D model")
-    def has_3d_model(self, product):
-        return bool(product.model_3d)
+    def model_preview_available(self, product):
+        return product.has_3d_model
 
 
 class OrderItemInline(admin.TabularInline):
