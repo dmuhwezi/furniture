@@ -39,6 +39,9 @@ class StorefrontTests(TestCase):
         self.assertContains(response, "<model-viewer")
         self.assertContains(response, "/media/product_models/oak-lounge-chair.glb")
         self.assertContains(response, "Drag to rotate")
+        self.assertContains(response, 'data-viewer-angle="front"')
+        self.assertContains(response, 'data-viewer-zoom="in"')
+        self.assertContains(response, "data-viewer-variant")
 
     def test_seeded_demo_prices_are_converted_to_ugx(self):
         response = self.client.get(

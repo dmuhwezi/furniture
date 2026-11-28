@@ -37,6 +37,86 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  document.querySelectorAll("[data-product-viewer]").forEach((container) => {
+    const viewer = container.querySelector("[data-product-model]");
+    if (!viewer) return;
+
+    const getOrbit = () => {
+      if (typeof viewer.getCameraOrbit !== "function") return null;
+      const orbit = viewer.getCameraOrbit();
+      return [orbit.theta, orbit.phi, orbit.radius].every(Number.isFinite)
+        ? orbit
+        : null;
+    };
+
+    container.querySelectorAll("[data-viewer-angle]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const orbit = getOrbit();
+        if (!orbit) return;
+        const angles = {
+          front: [0, 75],
+          side: [90, 75],
+          back: [180, 75],
+          top: [0, 15],
+        };
+        const angle = angles[button.dataset.viewerAngle];
+        if (!angle) return;
+        viewer.cameraOrbit = `${angle[0]}deg ${angle[1]}deg ${orbit.radius}m`;
+      });
+    });
+
+    container.querySelectorAll("[data-viewer-zoom]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const orbit = getOrbit();
+        if (!orbit) return;
+        const factor = button.dataset.viewerZoom === "in" ? 0.8 : 1.25;
+        viewer.cameraOrbit = `${orbit.theta}rad ${orbit.phi}rad ${Math.max(0.1, orbit.radius * factor)}m`;
+      });
+    });
+
+    const resetButton = container.querySelector("[data-viewer-reset]");
+    if (resetButton) {
+      resetButton.addEventListener("click", () => {
+        viewer.cameraOrbit = "auto auto auto";
+        viewer.cameraTarget = "auto auto auto";
+      });
+    }
+
+    const spinButton = container.querySelector("[data-viewer-spin]");
+    if (spinButton) {
+      spinButton.addEventListener("click", () => {
+        const rotating = viewer.hasAttribute("auto-rotate");
+        if (rotating) {
+          viewer.removeAttribute("auto-rotate");
+        } else {
+          viewer.setAttribute("auto-rotate", "");
+        }
+        spinButton.setAttribute("aria-pressed", String(!rotating));
+        spinButton.textContent = rotating ? "Start 360° spin" : "Pause spin";
+      });
+    }
+
+    const finishControl = container.querySelector("[data-viewer-finish]");
+    const variantSelect = container.querySelector("[data-viewer-variant]");
+    if (finishControl && variantSelect) {
+      const showVariants = () => {
+        const variants = viewer.availableVariants || [];
+        if (!variants.length) return;
+        variantSelect.replaceChildren(
+          new Option("Original finish", ""),
+          ...variants.map((variant) => new Option(variant, variant)),
+        );
+        finishControl.hidden = false;
+      };
+
+      variantSelect.addEventListener("change", () => {
+        viewer.variantName = variantSelect.value || null;
+      });
+      viewer.addEventListener("load", showVariants, { once: true });
+      if (viewer.loaded) showVariants();
+    }
+  });
+
   const search = document.querySelector("#furniture-search");
   const categorySelect = document.querySelector("#category-search");
   const productCards = [...document.querySelectorAll("[data-product-card]")];

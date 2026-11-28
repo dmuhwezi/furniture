@@ -46,7 +46,7 @@ Set environment variables separately for Preview and Production, and never commi
 
 All storefront prices are displayed as whole Ugandan shillings (UGX); enter product prices in UGX in the admin. Demo prices were converted from their original sample-dollar amounts using an approximate rate of UGX 3,700 per USD. These are sample prices, not a live exchange-rate conversion or recommended retail prices. Use `/admin/` to add furniture and categories, upload product image links, update stock, and mark items as featured. Set an item's **Compare at price (UGX)** higher than its current price to show it in Special offers. Customer name, email, delivery address, order status, item prices, and quantities are saved with each order.
 
-To enable interactive 3D product views, upload a self-contained `.glb` model in the product's **3D model** field in `/admin/`. Customers can drag to rotate and zoom the model on the product page. Without a model, the product's regular image is shown. In production, configure persistent media storage and serve uploaded model files through your media host.
+To enable interactive 3D product views, upload a self-contained `.glb` model in the product's **3D model** field in `/admin/`. Customers can drag to rotate, use the spin and zoom controls, and jump to front, side, back, and top views. To offer alternate colors or materials, author named variants into the GLB with the glTF `KHR_materials_variants` extension; those finishes appear in the product page's **Finish** selector. Without a model, the product's regular image is shown. In production, configure persistent media storage and serve uploaded model files through your media host.
 
 ## Current checkout behavior
 
