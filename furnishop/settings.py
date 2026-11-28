@@ -101,7 +101,6 @@ WSGI_APPLICATION = "furnishop.wsgi.application"
 ASGI_APPLICATION = "furnishop.asgi.application"
 
 DATABASE_URL = os.environ.get("DJANGO_DATABASE_URL") or os.environ.get("DATABASE_URL")
-MESHY_API_KEY = os.environ.get("MESHY_API_KEY", "")
 if ON_VERCEL and not DATABASE_URL:
     raise ImproperlyConfigured(
         "Set DATABASE_URL to a persistent PostgreSQL database before deploying to Vercel."
