@@ -1,0 +1,25 @@
+{% extends "store/base.html" %}
+{% block title %}Sign in | Modern Furniture{% endblock %}
+{% block content %}
+  <section class="auth-page">
+    <div class="auth-card">
+      <p class="eyebrow">WELCOME BACK</p>
+      <h1>Sign in</h1>
+      <p class="auth-intro">Sign in to check out and read your messages from our team.</p>
+      <form method="post" class="checkout-form">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        {% for field in form %}
+          <div class="form-field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+          </div>
+        {% endfor %}
+        {% if form.non_field_errors %}<div class="field-error">{{ form.non_field_errors }}</div>{% endif %}
+        <button class="button button-full" type="submit">Sign in</button>
+      </form>
+      <p class="auth-switch">New here? <a href="{% url 'store:register' %}?next={{ next|urlencode }}">Create an account</a></p>
+    </div>
+  </section>
+{% endblock %}

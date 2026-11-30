@@ -1,0 +1,30 @@
+{% extends "store/base.html" %}
+{% block title %}Messages | Modern Furniture{% endblock %}
+{% block content %}
+  <section class="container page-heading">
+    <p class="eyebrow">{% if user.is_staff %}CUSTOMER SUPPORT{% else %}YOUR INBOX{% endif %}</p>
+    <h1>Messages</h1>
+    <p>Questions and replies about furniture, orders, and delivery.</p>
+  </section>
+  <section class="container inbox-page">
+    <div class="section-heading">
+      <h2>{% if user.is_staff %}Customer conversations{% else %}Your conversations{% endif %}</h2>
+      {% if not user.is_staff %}<a class="button" href="{% url 'store:support_new' %}">New message</a>{% endif %}
+    </div>
+    {% if conversations %}
+      <div class="account-list">
+        {% for conversation in conversations %}
+          <a class="account-list-row" href="{% url 'store:support_thread' conversation.id %}">
+            <span>
+              <strong>{{ conversation.subject }}</strong>
+              <small>{% if user.is_staff %}{{ conversation.customer.email }} · {% endif %}{% if conversation.product %}{{ conversation.product.name }} · {% endif %}Updated {{ conversation.updated_at|date:"j M Y, H:i" }}</small>
+            </span>
+            <span class="account-list-end"><small class="status-chip status-{{ conversation.status }}">{{ conversation.get_status_display }}</small></span>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="section-empty">There are no messages yet.</p>
+    {% endif %}
+  </section>
+{% endblock %}

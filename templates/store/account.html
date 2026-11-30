@@ -1,0 +1,49 @@
+{% extends "store/base.html" %}
+{% load humanize %}
+{% block title %}My account | Modern Furniture{% endblock %}
+{% block content %}
+  <section class="container page-heading">
+    <p class="eyebrow">YOUR ACCOUNT</p>
+    <h1>Hello, {{ user.first_name|default:user.email }}</h1>
+    <p>{{ user.email }}{% if customer_profile %} · {{ customer_profile.phone }}{% endif %}</p>
+  </section>
+  <section class="container account-grid">
+    <div class="account-panel">
+      <div class="section-heading">
+        <h2>Your orders</h2>
+        <a class="section-link" href="{% url 'store:product_list' %}#collection">Continue shopping <span>→</span></a>
+      </div>
+      {% if orders %}
+        <div class="account-list">
+          {% for order in orders %}
+            <a class="account-list-row" href="{% url 'store:order_confirmation' order.id %}">
+              <span><strong>Order #{{ order.id }}</strong><small>{{ order.created_at|date:"j M Y" }} · {{ order.get_payment_method_display }}</small></span>
+              <span class="account-list-end"><strong>UGX {{ order.total|intcomma }}</strong><small>{{ order.get_status_display }}</small></span>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="section-empty">Your orders will appear here after checkout.</p>
+      {% endif %}
+    </div>
+    <div class="account-panel">
+      <div class="section-heading">
+        <h2>Messages</h2>
+        <a class="section-link" href="{% url 'store:support_new' %}">Start a conversation <span>→</span></a>
+      </div>
+      {% if conversations %}
+        <div class="account-list">
+          {% for conversation in conversations %}
+            <a class="account-list-row" href="{% url 'store:support_thread' conversation.id %}">
+              <span><strong>{{ conversation.subject }}</strong><small>{% if conversation.product %}{{ conversation.product.name }} · {% endif %}{{ conversation.updated_at|date:"j M Y" }}</small></span>
+              <span class="account-list-end"><small class="status-chip">{{ conversation.get_status_display }}</small></span>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="section-empty">Ask us a question about a product and replies will appear here.</p>
+      {% endif %}
+      <a class="account-panel-link" href="{% url 'store:support_inbox' %}">Open message inbox →</a>
+    </div>
+  </section>
+{% endblock %}

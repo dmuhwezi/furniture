@@ -97,6 +97,11 @@ TEMPLATES = [
     },
 ]
 
+LOGIN_URL = "store:login"
+LOGIN_REDIRECT_URL = "store:account"
+LOGOUT_REDIRECT_URL = "store:product_list"
+STORE_ADMIN_PHONE = os.environ.get("STORE_ADMIN_PHONE", "+256741346207")
+
 WSGI_APPLICATION = "furnishop.wsgi.application"
 ASGI_APPLICATION = "furnishop.asgi.application"
 

@@ -1,7 +1,17 @@
+from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.test.utils import override_settings
 from django.urls import reverse
 
-from .models import Category, Order, OrderItem, Product
+from .models import (
+    Category,
+    CustomerProfile,
+    Order,
+    OrderItem,
+    Product,
+    SupportConversation,
+    SupportMessage,
+)
 
 
 class StorefrontTests(TestCase):
@@ -15,6 +25,16 @@ class StorefrontTests(TestCase):
             price="249000",
             stock=3,
         )
+
+    def create_customer(self, email="alex@example.com", phone="+256741346207"):
+        user = get_user_model().objects.create_user(
+            username=email,
+            email=email,
+            first_name="Alex Customer",
+            password="DramaticBloom!Furniture8472",
+        )
+        CustomerProfile.objects.create(user=user, phone=phone)
+        return user
 
     def test_product_list_and_detail_are_available(self):
         response = self.client.get(reverse("store:product_list"))
@@ -183,6 +203,9 @@ class StorefrontTests(TestCase):
         )
         self.assertRedirects(response, reverse("store:cart_detail"))
         self.assertContains(self.client.get(reverse("store:cart_detail")), "UGX 498,000")
+
+        customer = self.create_customer()
+        self.client.force_login(customer)
         self.assertContains(self.client.get(reverse("store:checkout")), "UGX 498,000")
 
         response = self.client.post(
@@ -190,6 +213,7 @@ class StorefrontTests(TestCase):
             {
                 "customer_name": "Alex Customer",
                 "email": "alex@example.com",
+                "phone": "+256741346207",
                 "address": "123 Main Street",
             },
         )
@@ -205,11 +229,16 @@ class StorefrontTests(TestCase):
         self.assertEqual(self.product.stock, 1)
         self.assertEqual(order.total, self.product.price * 2)
         self.assertEqual(OrderItem.objects.get(order=order).quantity, 2)
+        self.assertEqual(order.customer, customer)
+        self.assertEqual(order.phone, "+256741346207")
+        self.assertEqual(order.payment_method, Order.PaymentMethod.CASH_ON_DELIVERY)
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PENDING)
 
     def test_checkout_rejects_cart_quantity_above_current_stock(self):
         self.client.post(
             reverse("store:cart_add", args=[self.product.id]), {"quantity": 2}
         )
+        self.client.force_login(self.create_customer())
         self.product.stock = 1
         self.product.save(update_fields=["stock"])
 
@@ -218,12 +247,163 @@ class StorefrontTests(TestCase):
             {
                 "customer_name": "Alex Customer",
                 "email": "alex@example.com",
+                "phone": "+256741346207",
                 "address": "123 Main Street",
             },
         )
 
         self.assertRedirects(response, reverse("store:cart_detail"))
         self.assertFalse(Order.objects.exists())
+
+    def test_checkout_requires_login_and_prefills_customer_details(self):
+        response = self.client.get(reverse("store:checkout"))
+        self.assertRedirects(
+            response,
+            f'{reverse("store:login")}?next={reverse("store:checkout")}',
+        )
+
+        self.client.post(
+            reverse("store:cart_add", args=[self.product.id]), {"quantity": 1}
+        )
+        customer = self.create_customer()
+        self.client.force_login(customer)
+        response = self.client.get(reverse("store:checkout"))
+        self.assertContains(response, 'value="Alex Customer"')
+        self.assertContains(response, 'value="alex@example.com"')
+        self.assertContains(response, 'value="+256741346207"')
+
+    def test_customers_can_only_view_their_own_order_confirmation(self):
+        self.client.post(
+            reverse("store:cart_add", args=[self.product.id]), {"quantity": 1}
+        )
+        customer = self.create_customer()
+        self.client.force_login(customer)
+        self.client.post(
+            reverse("store:checkout"),
+            {
+                "customer_name": "Alex Customer",
+                "email": "alex@example.com",
+                "phone": "+256741346207",
+                "address": "123 Main Street",
+            },
+        )
+        order = Order.objects.get()
+        self.client.force_login(
+            self.create_customer(
+                email="other@example.com", phone="+256700000001"
+            )
+        )
+
+        response = self.client.get(
+            reverse("store:order_confirmation", args=[order.id])
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_registration_creates_account_and_normalizes_uganda_phone(self):
+        response = self.client.post(
+            reverse("store:register"),
+            {
+                "full_name": "Mina Customer",
+                "email": "Mina@example.com",
+                "phone": "0741 346 207",
+                "password1": "DramaticBloom!Furniture8472",
+                "password2": "DramaticBloom!Furniture8472",
+            },
+        )
+
+        self.assertRedirects(response, reverse("store:account"))
+        user = get_user_model().objects.get(email="mina@example.com")
+        self.assertEqual(user.customer_profile.phone, "+256741346207")
+        self.assertContains(self.client.get(reverse("store:account")), "Mina Customer")
+
+    def test_customer_can_sign_in_with_email_and_sign_out(self):
+        self.create_customer()
+
+        response = self.client.post(
+            reverse("store:login"),
+            {
+                "username": "Alex@Example.com",
+                "password": "DramaticBloom!Furniture8472",
+            },
+        )
+
+        self.assertRedirects(response, reverse("store:account"))
+        self.assertContains(self.client.get(reverse("store:account")), "My account")
+        self.client.post(reverse("store:logout"))
+        response = self.client.get(reverse("store:account"))
+        self.assertRedirects(
+            response,
+            f'{reverse("store:login")}?next=%2Faccount%2F',
+        )
+
+    @override_settings(STORE_ADMIN_PHONE="+256741346207")
+    def test_store_phone_is_a_click_to_call_link(self):
+        response = self.client.get(reverse("store:product_list"))
+
+        self.assertContains(response, 'href="tel:+256741346207"')
+        self.assertContains(response, "Call us: +256741346207")
+
+    def test_customer_support_inbox_is_private_and_admin_can_reply(self):
+        customer = self.create_customer()
+        self.client.force_login(customer)
+        response = self.client.post(
+            reverse("store:support_new"),
+            {
+                "product": str(self.product.id),
+                "subject": "Question about the chair",
+                "message": "Can you deliver this to Mbarara?",
+            },
+        )
+        conversation = SupportConversation.objects.get()
+        self.assertRedirects(
+            response,
+            reverse("store:support_thread", args=[conversation.id]),
+        )
+        self.assertEqual(conversation.product, self.product)
+        self.assertEqual(
+            SupportMessage.objects.get(conversation=conversation).sender, customer
+        )
+
+        other_customer = self.create_customer(
+            email="other@example.com", phone="+256700000001"
+        )
+        self.client.force_login(other_customer)
+        self.assertEqual(
+            self.client.get(
+                reverse("store:support_thread", args=[conversation.id])
+            ).status_code,
+            404,
+        )
+        self.assertNotContains(
+            self.client.get(reverse("store:support_inbox")),
+            "Question about the chair",
+        )
+
+        staff = get_user_model().objects.create_user(
+            username="staff@example.com",
+            email="staff@example.com",
+            password="DramaticBloom!Furniture8472",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+        self.assertContains(
+            self.client.get(reverse("store:support_inbox")),
+            "Question about the chair",
+        )
+        response = self.client.post(
+            reverse("store:support_thread", args=[conversation.id]),
+            {"message": "Yes, we deliver in Mbarara."},
+        )
+        conversation.refresh_from_db()
+        self.assertRedirects(
+            response,
+            reverse("store:support_thread", args=[conversation.id]),
+        )
+        self.assertEqual(conversation.status, SupportConversation.Status.ANSWERED)
+        self.assertEqual(
+            SupportMessage.objects.filter(conversation=conversation).count(), 2
+        )
 
     def test_ajax_cart_update_recalculates_line_and_cart_totals(self):
         self.client.post(

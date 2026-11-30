@@ -1,0 +1,34 @@
+{% extends "store/base.html" %}
+{% block title %}{{ conversation.subject }} | Messages{% endblock %}
+{% block content %}
+  <section class="container page-heading">
+    <p class="eyebrow">MESSAGE THREAD</p>
+    <h1>{{ conversation.subject }}</h1>
+    <p>
+      {% if conversation.product %}
+        About <a class="text-link" href="{{ conversation.product.get_absolute_url }}">{{ conversation.product.name }}</a> ·
+      {% endif %}
+      <span class="status-chip status-{{ conversation.status }}">{{ conversation.get_status_display }}</span>
+    </p>
+  </section>
+  <section class="container thread-page">
+    <div class="thread-messages">
+      {% for message in thread_messages %}
+        <article class="thread-message {% if message.sender.is_staff %}thread-message-staff{% else %}thread-message-customer{% endif %}">
+          <header><strong>{% if message.sender.is_staff %}Modern Furniture team{% else %}{{ message.sender.get_full_name|default:message.sender.email }}{% endif %}</strong><time>{{ message.created_at|date:"j M Y, H:i" }}</time></header>
+          <p>{{ message.body|linebreaksbr }}</p>
+        </article>
+      {% endfor %}
+    </div>
+    <form method="post" class="checkout-form support-reply-form">
+      {% csrf_token %}
+      <div class="form-field">
+        <label for="{{ form.message.id_for_label }}">{% if user.is_staff %}Reply to customer{% else %}Your reply{% endif %}</label>
+        {{ form.message }}
+        {% for error in form.message.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+      <button class="button" type="submit">Send reply</button>
+      <a class="section-link" href="{% url 'store:support_inbox' %}">Back to inbox</a>
+    </form>
+  </section>
+{% endblock %}

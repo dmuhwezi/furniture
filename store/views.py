@@ -1,18 +1,28 @@
 from django.contrib import messages
+from django.contrib.auth import login, logout
+from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import F, Q
 from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .cart import Cart
-from .forms import CheckoutForm
+from .forms import (
+    CheckoutForm,
+    CustomerRegistrationForm,
+    SupportConversationForm,
+    SupportReplyForm,
+)
 from .models import (
     PRODUCT_STATIC_3D_MODELS,
     Category,
     Order,
     OrderItem,
     Product,
+    SupportConversation,
+    SupportMessage,
 )
 
 
@@ -72,6 +82,134 @@ def product_detail(request, slug):
 
 def about(request):
     return render(request, "store/about.html")
+
+
+def register(request):
+    if request.user.is_authenticated:
+        return redirect("store:account")
+    next_url = request.POST.get("next") or request.GET.get("next", "")
+    form = CustomerRegistrationForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            user = form.save()
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        if url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(next_url)
+        return redirect("store:account")
+    return render(request, "store/register.html", {"form": form, "next": next_url})
+
+
+@login_required
+def account(request):
+    profile = getattr(request.user, "customer_profile", None)
+    orders = (
+        Order.objects.filter(customer=request.user)
+        .prefetch_related("items")
+        .order_by("-created_at")[:10]
+    )
+    conversations = (
+        SupportConversation.objects.filter(customer=request.user)
+        .select_related("product")
+        .order_by("-updated_at")[:10]
+    )
+    return render(
+        request,
+        "store/account.html",
+        {
+            "orders": orders,
+            "conversations": conversations,
+            "customer_profile": profile,
+        },
+    )
+
+
+@login_required
+def support_inbox(request):
+    conversations = SupportConversation.objects.select_related(
+        "customer", "product"
+    ).prefetch_related("messages")
+    if not request.user.is_staff:
+        conversations = conversations.filter(customer=request.user)
+    return render(
+        request,
+        "store/support_inbox.html",
+        {"conversations": conversations},
+    )
+
+
+@login_required
+def support_new(request):
+    product_id = (
+        request.POST.get("product")
+        if request.method == "POST"
+        else request.GET.get("product")
+    )
+    initial = {}
+    if product_id:
+        initial["product"] = get_object_or_404(
+            Product, pk=product_id, available=True
+        )
+    form = SupportConversationForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            conversation = SupportConversation.objects.create(
+                customer=request.user,
+                product=form.cleaned_data["product"],
+                subject=form.cleaned_data["subject"],
+            )
+            SupportMessage.objects.create(
+                conversation=conversation,
+                sender=request.user,
+                body=form.cleaned_data["message"],
+            )
+        messages.success(request, "Your message was sent to our team.")
+        return redirect("store:support_thread", conversation_id=conversation.id)
+    return render(request, "store/support_new.html", {"form": form})
+
+
+@login_required
+def support_thread(request, conversation_id):
+    conversations = SupportConversation.objects.select_related(
+        "customer", "product"
+    )
+    if not request.user.is_staff:
+        conversations = conversations.filter(customer=request.user)
+    conversation = get_object_or_404(conversations, id=conversation_id)
+    form = SupportReplyForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            SupportMessage.objects.create(
+                conversation=conversation,
+                sender=request.user,
+                body=form.cleaned_data["message"],
+            )
+            conversation.status = (
+                SupportConversation.Status.ANSWERED
+                if request.user.is_staff
+                else SupportConversation.Status.OPEN
+            )
+            conversation.save(update_fields=["status", "updated_at"])
+        messages.success(request, "Your reply was sent.")
+        return redirect("store:support_thread", conversation_id=conversation.id)
+    return render(
+        request,
+        "store/support_thread.html",
+        {
+            "conversation": conversation,
+            "thread_messages": conversation.messages.select_related("sender"),
+            "form": form,
+        },
+    )
+
+
+@require_POST
+def logout_customer(request):
+    logout(request)
+    return redirect("store:product_list")
 
 
 def cart_detail(request):
@@ -149,6 +287,7 @@ def cart_remove(request, product_id):
     return redirect("store:cart_detail")
 
 
+@login_required
 def checkout(request):
     cart = Cart(request)
     cart_items = list(cart)
@@ -157,7 +296,7 @@ def checkout(request):
         return redirect("store:product_list")
 
     if request.method == "POST":
-        form = CheckoutForm(request.POST)
+        form = CheckoutForm(request.POST, user=request.user)
         if form.is_valid():
             with transaction.atomic():
                 locked_products = {
@@ -179,7 +318,11 @@ def checkout(request):
                         )
                         return redirect("store:cart_detail")
 
-                order = form.save()
+                order = form.save(commit=False)
+                order.customer = request.user
+                order.payment_method = Order.PaymentMethod.CASH_ON_DELIVERY
+                order.payment_status = Order.PaymentStatus.PENDING
+                order.save()
                 for item in cart_items:
                     product = locked_products[item["product"].id]
                     OrderItem.objects.create(
@@ -196,13 +339,17 @@ def checkout(request):
             cart.clear()
             return redirect("store:order_confirmation", order_id=order.id)
     else:
-        form = CheckoutForm()
+        form = CheckoutForm(user=request.user)
 
     return render(
         request, "store/checkout.html", {"form": form, "cart": cart_items, "total": cart.total}
     )
 
 
+@login_required
 def order_confirmation(request, order_id):
-    order = get_object_or_404(Order.objects.prefetch_related("items"), id=order_id)
+    orders = Order.objects.prefetch_related("items")
+    if not request.user.is_staff:
+        orders = orders.filter(customer=request.user)
+    order = get_object_or_404(orders, id=order_id)
     return render(request, "store/order_confirmation.html", {"order": order})

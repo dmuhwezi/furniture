@@ -1,0 +1,23 @@
+{% extends "store/base.html" %}
+{% block title %}New message | Modern Furniture{% endblock %}
+{% block content %}
+  <section class="container page-heading">
+    <p class="eyebrow">WE’RE HERE TO HELP</p>
+    <h1>Start a conversation</h1>
+    <p>Send your question and our team will reply in your message inbox.</p>
+  </section>
+  <section class="container support-form-page">
+    <form method="post" class="checkout-form support-form-card">
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="form-field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+      {% endfor %}
+      {% if form.non_field_errors %}<div class="field-error">{{ form.non_field_errors }}</div>{% endif %}
+      <button class="button" type="submit">Send message</button>
+    </form>
+  </section>
+{% endblock %}

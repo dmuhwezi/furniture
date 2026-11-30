@@ -1,12 +1,37 @@
+from django.contrib.auth.views import LoginView
 from django.urls import path
 
 from . import views
+from .forms import CustomerAuthenticationForm
 
 app_name = "store"
 
 urlpatterns = [
     path("", views.product_list, name="product_list"),
     path("about/", views.about, name="about"),
+    path(
+        "register/",
+        views.register,
+        name="register",
+    ),
+    path(
+        "login/",
+        LoginView.as_view(
+            template_name="store/login.html",
+            authentication_form=CustomerAuthenticationForm,
+            redirect_authenticated_user=True,
+        ),
+        name="login",
+    ),
+    path("logout/", views.logout_customer, name="logout"),
+    path("account/", views.account, name="account"),
+    path("support/", views.support_inbox, name="support_inbox"),
+    path("support/new/", views.support_new, name="support_new"),
+    path(
+        "support/<int:conversation_id>/",
+        views.support_thread,
+        name="support_thread",
+    ),
     path("category/<slug:slug>/", views.product_list, name="category"),
     path("product/<slug:slug>/", views.product_detail, name="product_detail"),
     path("cart/", views.cart_detail, name="cart_detail"),

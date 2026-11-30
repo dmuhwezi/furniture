@@ -69,6 +69,7 @@
           <button class="button" type="submit">Add to cart</button>
         </form>
       {% else %}<p class="stock-note">Currently out of stock</p>{% endif %}
+      <a class="support-product-link" href="{% url 'store:support_new' %}?product={{ product.id }}">Ask us about this item</a>
     </div>
   </section>
 {% endblock %}

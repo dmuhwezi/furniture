@@ -1,6 +1,6 @@
 # Modern Furniture
 
-A small Django storefront for browsing furniture, managing a shopping cart, and submitting order requests.
+A Django furniture storefront with customer accounts, cash-on-delivery checkout, and a private support inbox.
 
 ## Run locally with SQLite
 
@@ -44,16 +44,21 @@ Set environment variables separately for Preview and Production, and never commi
 
 ## Store management
 
-All storefront prices are displayed as whole Ugandan shillings (UGX); enter product prices in UGX in the admin. Demo prices were converted from their original sample-dollar amounts using an approximate rate of UGX 3,700 per USD. These are sample prices, not a live exchange-rate conversion or recommended retail prices. Use `/admin/` to add furniture and categories, upload product image links, update stock, and mark items as featured. Set an item's **Compare at price (UGX)** higher than its current price to show it in Special offers. Customer name, email, delivery address, order status, item prices, and quantities are saved with each order.
+All storefront prices are displayed as whole Ugandan shillings (UGX); enter product prices in UGX in the admin. Demo prices were converted from their original sample-dollar amounts using an approximate rate of UGX 3,700 per USD. These are sample prices, not a live exchange-rate conversion or recommended retail prices. Use `/admin/` to add furniture and categories, upload product image links, update stock, and mark items as featured. Set an item's **Compare at price (UGX)** higher than its current price to show it in Special offers. Customer name, email, phone, delivery address, payment method/status, order status, item prices, and quantities are saved with each order.
 
 To enable interactive 3D product views, upload a self-contained `.glb` model in the product's **3D model** field in `/admin/`. Customers can drag to rotate, use the spin and zoom controls, and jump to front, side, back, and top views. To offer alternate colors or materials, author named variants into the GLB with the glTF `KHR_materials_variants` extension; those finishes appear in the product page's **Finish** selector. Without a model, the product's regular image is shown. In production, configure persistent media storage and serve uploaded model files through your media host.
 
-## Current checkout behavior
+Customer accounts use Django's email/password authentication and require a phone number at registration. Customers can review their orders and keep private product conversations in their account. Staff can review and reply to conversations from `/admin/` or the staff message inbox. Set `STORE_ADMIN_PHONE` in the deployment environment to change the tap-to-call number; the current default is `+256741346207`.
 
-Checkout records the customer's details, reserves inventory by decrementing stock, and creates an order visible in the admin. It does not collect payment or arrange shipping automatically; contact the customer to confirm both.
+## Checkout and payments
+
+Checkout requires a customer account and currently supports cash on delivery. Orders save the customer's contact and delivery details, reserve inventory by decrementing stock, and appear in the admin. Delivery still needs to be arranged with the customer.
+
+MTN Mobile Money is not enabled yet. It requires MTN merchant/API onboarding and credentials configured as deployment environment variables; do not put API secrets in source control or chat. The official [MTN MoMo Developer Portal](https://momodeveloper.mtn.com/) lists API product subscriptions, so do not assume the service or transactions are free; confirm current fees and merchant requirements with MTN before enabling live collection.
 
 ## Before deploying
 
 - Set `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, and `DJANGO_ALLOWED_HOSTS`.
 - Configure a production database and static-file hosting.
-- Add and test a payment provider before accepting online payments.
+- Set `STORE_ADMIN_PHONE` if the tap-to-call contact should differ from the default.
+- Complete MTN merchant onboarding and test the payment provider before enabling online payments.

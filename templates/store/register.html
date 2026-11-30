@@ -1,0 +1,26 @@
+{% extends "store/base.html" %}
+{% block title %}Create account | Modern Furniture{% endblock %}
+{% block content %}
+  <section class="auth-page">
+    <div class="auth-card">
+      <p class="eyebrow">WELCOME TO MODERN FURNITURE</p>
+      <h1>Create your account</h1>
+      <p class="auth-intro">Save your order details and keep your product conversations in one place.</p>
+      <form method="post" class="checkout-form">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        {% for field in form %}
+          <div class="form-field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<p class="form-help">{{ field.help_text }}</p>{% endif %}
+            {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+          </div>
+        {% endfor %}
+        {% if form.non_field_errors %}<div class="field-error">{{ form.non_field_errors }}</div>{% endif %}
+        <button class="button button-full" type="submit">Create account</button>
+      </form>
+      <p class="auth-switch">Already have an account? <a href="{% url 'store:login' %}?next={{ next|urlencode }}">Sign in</a></p>
+    </div>
+  </section>
+{% endblock %}

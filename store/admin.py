@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from .models import Category, Order, OrderItem, Product
+from .models import (
+    Category,
+    Order,
+    OrderItem,
+    Product,
+    SupportConversation,
+    SupportMessage,
+)
 
 
 @admin.register(Category)
@@ -33,7 +40,44 @@ class OrderItemInline(admin.TabularInline):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ["id", "customer_name", "email", "status", "created_at"]
-    list_filter = ["status", "created_at"]
-    search_fields = ["customer_name", "email"]
+    list_display = [
+        "id", "customer_name", "email", "phone", "payment_method",
+        "payment_status", "status", "created_at",
+    ]
+    list_filter = ["status", "payment_method", "payment_status", "created_at"]
+    search_fields = ["customer_name", "email", "phone"]
     inlines = [OrderItemInline]
+
+
+class SupportMessageInline(admin.TabularInline):
+    model = SupportMessage
+    extra = 1
+    fields = ["sender", "body", "created_at"]
+    readonly_fields = ["sender", "created_at"]
+
+
+@admin.register(SupportConversation)
+class SupportConversationAdmin(admin.ModelAdmin):
+    list_display = ["subject", "customer", "product", "status", "updated_at"]
+    list_filter = ["status", "created_at"]
+    search_fields = ["subject", "customer__email", "customer__first_name"]
+    readonly_fields = ["customer", "product", "created_at", "updated_at"]
+    inlines = [SupportMessageInline]
+
+    def save_formset(self, request, form, formset, change):
+        if formset.model is not SupportMessage:
+            return super().save_formset(request, form, formset, change)
+
+        messages_to_save = formset.save(commit=False)
+        has_new_message = False
+        for deleted_message in formset.deleted_objects:
+            deleted_message.delete()
+        for support_message in messages_to_save:
+            if support_message._state.adding:
+                support_message.sender = request.user
+                has_new_message = True
+            support_message.save()
+        formset.save_m2m()
+        if has_new_message:
+            form.instance.status = SupportConversation.Status.ANSWERED
+            form.instance.save(update_fields=["status", "updated_at"])

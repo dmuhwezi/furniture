@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.validators import FileExtensionValidator, MinValueValidator
 from django.db import models
 from django.templatetags.static import static
@@ -72,6 +73,70 @@ class Product(models.Model):
         return self.compare_at_price is not None and self.compare_at_price > self.price
 
 
+class CustomerProfile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        related_name="customer_profile",
+        on_delete=models.CASCADE,
+    )
+    phone = models.CharField(max_length=16, unique=True)
+
+    def __str__(self):
+        return f"{self.user.get_full_name() or self.user.email} ({self.phone})"
+
+
+class SupportConversation(models.Model):
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        ANSWERED = "answered", "Answered"
+        CLOSED = "closed", "Closed"
+
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        related_name="support_conversations",
+        on_delete=models.CASCADE,
+    )
+    product = models.ForeignKey(
+        Product,
+        related_name="support_conversations",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
+    subject = models.CharField(max_length=180)
+    status = models.CharField(
+        max_length=12, choices=Status.choices, default=Status.OPEN
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        verbose_name_plural = "support conversations"
+
+    def __str__(self):
+        return self.subject
+
+
+class SupportMessage(models.Model):
+    conversation = models.ForeignKey(
+        SupportConversation, related_name="messages", on_delete=models.CASCADE
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        related_name="support_messages",
+        on_delete=models.CASCADE,
+    )
+    body = models.TextField(max_length=4000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Message in conversation #{self.conversation_id}"
+
+
 class Order(models.Model):
     class Status(models.TextChoices):
         PLACED = "placed", "Placed"
@@ -79,9 +144,32 @@ class Order(models.Model):
         SHIPPED = "shipped", "Shipped"
         CANCELLED = "cancelled", "Cancelled"
 
+    class PaymentMethod(models.TextChoices):
+        CASH_ON_DELIVERY = "cod", "Cash on delivery"
+
+    class PaymentStatus(models.TextChoices):
+        PENDING = "pending", "Pending"
+        PAID = "paid", "Paid"
+
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        related_name="orders",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
     customer_name = models.CharField(max_length=150)
     email = models.EmailField()
+    phone = models.CharField(max_length=16, blank=True)
     address = models.TextField()
+    payment_method = models.CharField(
+        max_length=20,
+        choices=PaymentMethod.choices,
+        default=PaymentMethod.CASH_ON_DELIVERY,
+    )
+    payment_status = models.CharField(
+        max_length=12, choices=PaymentStatus.choices, default=PaymentStatus.PENDING
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.PLACED
