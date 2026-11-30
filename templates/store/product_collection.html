@@ -1,0 +1,30 @@
+{% extends "store/base.html" %}
+{% load humanize %}
+{% block title %}{{ collection.title }} | Modern Furniture{% endblock %}
+{% block extra_head %}
+  {% if has_3d_products %}
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js"></script>
+  {% endif %}
+{% endblock %}
+{% block content %}
+  <section class="collection-section">
+    <div class="container">
+      <div class="page-heading">
+        <p class="eyebrow">{{ collection.eyebrow }}</p>
+        <h1>{{ collection.title }}</h1>
+        <p>{{ collection.description }}</p>
+      </div>
+      <div class="row g-4 product-grid">
+        {% for product in products %}
+          <div class="col-6 col-lg-4 col-xl-3">
+            {% include "store/_product_card.html" with product=product %}
+          </div>
+        {% empty %}
+          <div class="col-12">
+            <p class="section-empty">There are no products in this collection right now. Please check back soon.</p>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+{% endblock %}

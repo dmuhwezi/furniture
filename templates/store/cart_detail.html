@@ -18,7 +18,7 @@
           </article>
         {% endfor %}
       </div>
-      <aside class="order-summary"><p class="eyebrow">SUMMARY</p><div class="summary-line"><span>Subtotal</span><strong data-cart-subtotal>UGX {{ cart.total|intcomma }}</strong></div><p class="summary-note">Shipping and any applicable taxes will be confirmed with your order.</p><p class="cart-update-status" data-cart-status aria-live="polite"></p><a class="button button-full" href="{% url 'store:checkout' %}" data-cart-checkout>Continue to checkout</a></aside>
+      <aside class="order-summary"><p class="eyebrow">SUMMARY</p><div class="summary-line"><span>Subtotal</span><strong data-cart-subtotal>UGX {{ cart.total|intcomma }}</strong></div><p class="summary-note">Shipping and any applicable taxes will be confirmed with your order.</p><p class="cart-update-status" data-cart-status aria-live="polite"></p><a class="button button-full" href="{% url 'store:checkout' %}" data-cart-checkout>{% if user.is_authenticated %}Continue to checkout{% else %}Sign in to checkout{% endif %}</a>{% if not user.is_authenticated %}<p class="summary-note">Create an account or sign in before placing your order.</p>{% endif %}</aside>
     </div>
   {% endif %}
 {% endblock %}

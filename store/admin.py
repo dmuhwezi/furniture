@@ -1,4 +1,7 @@
 from django.contrib import admin
+from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import GroupAdmin, UserAdmin
+from django.contrib.auth.models import Group
 
 from .models import (
     Category,
@@ -10,13 +13,45 @@ from .models import (
 )
 
 
-@admin.register(Category)
+class StoreAdminSite(admin.AdminSite):
+    site_header = "Modern Furniture administration"
+    site_title = "Modern Furniture admin"
+    index_title = "Store dashboard"
+    index_template = "admin/store_index.html"
+
+    def index(self, request, extra_context=None):
+        context = {
+            "pending_order_count": Order.objects.filter(
+                status=Order.Status.PLACED
+            ).count(),
+            "open_conversation_count": SupportConversation.objects.filter(
+                status=SupportConversation.Status.OPEN
+            ).count(),
+            "recent_orders": Order.objects.prefetch_related("items").order_by(
+                "-created_at"
+            )[:5],
+            "open_conversations": SupportConversation.objects.filter(
+                status=SupportConversation.Status.OPEN
+            )
+            .select_related("customer", "product")
+            .order_by("-updated_at")[:5],
+        }
+        context.update(extra_context or {})
+        return super().index(request, context)
+
+
+store_admin_site = StoreAdminSite(name="admin")
+store_admin_site.register(get_user_model(), UserAdmin)
+store_admin_site.register(Group, GroupAdmin)
+
+
+@admin.register(Category, site=store_admin_site)
 class CategoryAdmin(admin.ModelAdmin):
     prepopulated_fields = {"slug": ("name",)}
     search_fields = ["name"]
 
 
-@admin.register(Product)
+@admin.register(Product, site=store_admin_site)
 class ProductAdmin(admin.ModelAdmin):
     list_display = [
         "name", "category", "price", "compare_at_price", "stock", "featured",
@@ -38,7 +73,7 @@ class OrderItemInline(admin.TabularInline):
     readonly_fields = ["product", "product_name", "price", "quantity"]
 
 
-@admin.register(Order)
+@admin.register(Order, site=store_admin_site)
 class OrderAdmin(admin.ModelAdmin):
     list_display = [
         "id", "customer_name", "email", "phone", "payment_method",
@@ -56,7 +91,7 @@ class SupportMessageInline(admin.TabularInline):
     readonly_fields = ["sender", "created_at"]
 
 
-@admin.register(SupportConversation)
+@admin.register(SupportConversation, site=store_admin_site)
 class SupportConversationAdmin(admin.ModelAdmin):
     list_display = ["subject", "customer", "product", "status", "updated_at"]
     list_filter = ["status", "created_at"]

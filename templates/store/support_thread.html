@@ -12,6 +12,7 @@
     </p>
   </section>
   <section class="container thread-page">
+    {% if not user.is_staff %}<p class="section-empty">This conversation is with the Modern Furniture team. Staff replies will appear here.</p>{% endif %}
     <div class="thread-messages">
       {% for message in thread_messages %}
         <article class="thread-message {% if message.sender.is_staff %}thread-message-staff{% else %}thread-message-customer{% endif %}">
@@ -23,11 +24,11 @@
     <form method="post" class="checkout-form support-reply-form">
       {% csrf_token %}
       <div class="form-field">
-        <label for="{{ form.message.id_for_label }}">{% if user.is_staff %}Reply to customer{% else %}Your reply{% endif %}</label>
+        <label for="{{ form.message.id_for_label }}">{% if user.is_staff %}Reply to customer{% else %}Message to the store team{% endif %}</label>
         {{ form.message }}
         {% for error in form.message.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
       </div>
-      <button class="button" type="submit">Send reply</button>
+      <button class="button" type="submit">{% if user.is_staff %}Send reply{% else %}Send message{% endif %}</button>
       <a class="section-link" href="{% url 'store:support_inbox' %}">Back to inbox</a>
     </form>
   </section>

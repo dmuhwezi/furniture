@@ -3,7 +3,7 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import F, Q
-from django.http import HttpResponseBadRequest, JsonResponse
+from django.http import Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
@@ -70,6 +70,47 @@ def product_list(request, slug=None):
             "featured_products": featured_products,
             "offer_products": offer_products,
             "search_query": query,
+            "has_3d_products": has_3d_products,
+        },
+    )
+
+
+def product_collection(request, collection):
+    collection_details = {
+        "featured": {
+            "title": "Featured furniture",
+            "eyebrow": "HANDPICKED FOR YOU",
+            "description": "Explore every piece selected for our featured collection.",
+        },
+        "offers": {
+            "title": "Special offers",
+            "eyebrow": "A LITTLE SOMETHING EXTRA",
+            "description": "Shop every available piece with a reduced price.",
+        },
+        "weekend-drop": {
+            "title": "Weekend Room Drop",
+            "eyebrow": "LIMITED-TIME PRICE DROP",
+            "description": "Browse all selected furniture with reduced prices, while it lasts.",
+        },
+    }
+    if collection not in collection_details:
+        raise Http404
+
+    products = Product.objects.filter(available=True, stock__gt=0)
+    if collection == "featured":
+        products = products.filter(featured=True)
+    else:
+        products = products.filter(compare_at_price__gt=F("price"))
+    products = products.select_related("category")
+    has_3d_products = products.filter(
+        Q(model_3d__gt="") | Q(slug__in=PRODUCT_STATIC_3D_MODELS)
+    ).exists()
+    return render(
+        request,
+        "store/product_collection.html",
+        {
+            "collection": collection_details[collection],
+            "products": products,
             "has_3d_products": has_3d_products,
         },
     )

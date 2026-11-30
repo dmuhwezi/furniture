@@ -1,4 +1,6 @@
 from django.contrib.auth import get_user_model
+from django.contrib.staticfiles.finders import find
+from django.db.models import F
 from django.test import TestCase
 from django.test.utils import override_settings
 from django.urls import reverse
@@ -96,7 +98,9 @@ class StorefrontTests(TestCase):
             description="A single-seat armchair.",
             price="500000",
             stock=1,
+            featured=True,
         )
+        self.assertTrue(find("store/models/one-sitter.glb"))
 
         list_response = self.client.get(reverse("store:product_list"))
         self.assertContains(
@@ -110,6 +114,10 @@ class StorefrontTests(TestCase):
             detail_response, 'src="/static/store/models/one-sitter.glb"'
         )
         self.assertContains(detail_response, "Interactive 3D model of One Sitter")
+        self.assertContains(
+            self.client.get(reverse("store:featured")),
+            'src="/static/store/models/one-sitter.glb"',
+        )
 
     def test_about_page_shows_mbarara_location(self):
         response = self.client.get(reverse("store:about"))
@@ -149,6 +157,67 @@ class StorefrontTests(TestCase):
         self.assertContains(response, "UGX 1,000,000")
         self.assertContains(response, "UGX 1,250,000")
         self.assertTrue(table.on_sale)
+
+    def test_collection_pages_show_all_matching_products(self):
+        for index in range(5):
+            Product.objects.create(
+                category=self.category,
+                name=f"Featured Piece {index}",
+                slug=f"featured-piece-{index}",
+                description="A featured test product.",
+                price="100000",
+                stock=1,
+                featured=True,
+            )
+            Product.objects.create(
+                category=self.category,
+                name=f"Offer Piece {index}",
+                slug=f"offer-piece-{index}",
+                description="A discounted test product.",
+                price="100000",
+                compare_at_price="125000",
+                stock=1,
+            )
+
+        featured_response = self.client.get(reverse("store:featured"))
+        offers_response = self.client.get(reverse("store:offers"))
+        weekend_response = self.client.get(reverse("store:weekend_drop"))
+        home_response = self.client.get(reverse("store:product_list"))
+
+        featured_products = Product.objects.filter(
+            available=True, stock__gt=0, featured=True
+        )
+        offer_products = Product.objects.filter(
+            available=True, stock__gt=0, compare_at_price__gt=F("price")
+        )
+        self.assertEqual(
+            featured_response.context["products"].count(),
+            featured_products.count(),
+        )
+        self.assertEqual(
+            featured_response.context["products"].filter(
+                name__startswith="Featured Piece"
+            ).count(),
+            5,
+        )
+        self.assertContains(featured_response, "Featured Piece 4")
+        self.assertNotContains(featured_response, "Offer Piece 0")
+        self.assertEqual(
+            offers_response.context["products"].count(), offer_products.count()
+        )
+        self.assertEqual(
+            offers_response.context["products"].filter(
+                name__startswith="Offer Piece"
+            ).count(),
+            5,
+        )
+        self.assertContains(offers_response, "Offer Piece 4")
+        self.assertEqual(
+            weekend_response.context["products"].count(), offer_products.count()
+        )
+        self.assertContains(weekend_response, "Offer Piece 4")
+        self.assertContains(home_response, f'href="{reverse("store:featured")}"')
+        self.assertContains(home_response, f'href="{reverse("store:weekend_drop")}"')
 
     def test_weekend_room_drop_is_shown_for_discounted_products(self):
         Product.objects.create(
@@ -265,6 +334,25 @@ class StorefrontTests(TestCase):
         self.client.post(
             reverse("store:cart_add", args=[self.product.id]), {"quantity": 1}
         )
+        self.assertContains(
+            self.client.get(reverse("store:cart_detail")),
+            "Sign in to checkout",
+        )
+        response = self.client.post(
+            reverse("store:checkout"),
+            {
+                "customer_name": "Guest Customer",
+                "email": "guest@example.com",
+                "phone": "+256741346207",
+                "address": "123 Main Street",
+            },
+        )
+        self.assertRedirects(
+            response,
+            f'{reverse("store:login")}?next={reverse("store:checkout")}',
+        )
+        self.assertFalse(Order.objects.exists())
+
         customer = self.create_customer()
         self.client.force_login(customer)
         response = self.client.get(reverse("store:checkout"))
@@ -403,6 +491,42 @@ class StorefrontTests(TestCase):
         self.assertEqual(conversation.status, SupportConversation.Status.ANSWERED)
         self.assertEqual(
             SupportMessage.objects.filter(conversation=conversation).count(), 2
+        )
+
+    def test_admin_dashboard_highlights_orders_and_customer_messages(self):
+        customer = self.create_customer()
+        order = Order.objects.create(
+            customer=customer,
+            customer_name="Alex Customer",
+            email="alex@example.com",
+            phone="+256741346207",
+            address="123 Main Street",
+        )
+        conversation = SupportConversation.objects.create(
+            customer=customer,
+            subject="Question about delivery",
+        )
+        staff = get_user_model().objects.create_superuser(
+            username="admin@example.com",
+            email="admin@example.com",
+            password="DramaticBloom!Furniture8472",
+        )
+        self.client.force_login(staff)
+
+        response = self.client.get(reverse("admin:index"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "1 order awaiting processing")
+        self.assertContains(response, "1 customer conversation awaiting a reply")
+        self.assertContains(response, "Alex Customer")
+        self.assertContains(response, "Question about delivery")
+        self.assertContains(
+            response,
+            reverse("admin:store_order_change", args=[order.id]),
+        )
+        self.assertContains(
+            response,
+            reverse("admin:store_supportconversation_change", args=[conversation.id]),
         )
 
     def test_ajax_cart_update_recalculates_line_and_cart_totals(self):

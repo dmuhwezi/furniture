@@ -8,6 +8,24 @@ app_name = "store"
 
 urlpatterns = [
     path("", views.product_list, name="product_list"),
+    path(
+        "featured/",
+        views.product_collection,
+        {"collection": "featured"},
+        name="featured",
+    ),
+    path(
+        "offers/",
+        views.product_collection,
+        {"collection": "offers"},
+        name="offers",
+    ),
+    path(
+        "weekend-drop/",
+        views.product_collection,
+        {"collection": "weekend-drop"},
+        name="weekend_drop",
+    ),
     path("about/", views.about, name="about"),
     path(
         "register/",

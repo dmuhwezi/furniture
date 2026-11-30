@@ -31,7 +31,7 @@
         <p class="eyebrow">A LIMITED-TIME OFFER</p>
         <h2 id="weekend-drop-title">Weekend Room Drop</h2>
         <p>Prices are down on selected furniture. Find your room refresh for less.</p>
-        <a href="#offers">Shop the drop <span aria-hidden="true">→</span></a>
+        <a href="{% url 'store:weekend_drop' %}">Shop the drop <span aria-hidden="true">→</span></a>
       </aside>
     {% endif %}
     <section class="hero-banner">
@@ -105,8 +105,8 @@
     </section>
     <section class="container feature-section" id="featured">
       <div class="section-heading">
-        <div><p class="eyebrow">HANDPICKED FOR YOU</p><h2>Featured furniture</h2></div>
-        <a class="section-link" href="#collection">View all furniture <span aria-hidden="true">→</span></a>
+        <div><p class="eyebrow">HANDPICKED FOR YOU</p><h2><a href="{% url 'store:featured' %}">Featured furniture</a></h2></div>
+        <a class="section-link" href="{% url 'store:featured' %}">View all featured <span aria-hidden="true">→</span></a>
       </div>
       <div class="row g-4 product-grid">
         {% for product in featured_products %}
@@ -120,7 +120,7 @@
     <section class="offer-band" id="offers">
       <div class="container">
         <div class="section-heading offer-heading">
-          <div><p class="eyebrow">A LITTLE SOMETHING EXTRA</p><h2>Weekend Room Drop</h2></div>
+          <div><p class="eyebrow">A LITTLE SOMETHING EXTRA</p><h2><a href="{% url 'store:weekend_drop' %}">Weekend Room Drop</a></h2></div>
           <span class="offer-note">Reduced prices on selected pieces, while they last.</span>
         </div>
         <div class="row g-4 product-grid">

@@ -1,0 +1,66 @@
+{% extends "admin/index.html" %}
+{% load humanize %}
+
+{% block content %}
+<div id="content-main">
+  <div class="module">
+    <h2>Needs attention</h2>
+    <p>
+      <a href="{% url 'admin:store_order_changelist' %}?status__exact=placed">
+        {{ pending_order_count }} order{{ pending_order_count|pluralize }} awaiting processing
+      </a>
+    </p>
+    <p>
+      <a href="{% url 'admin:store_supportconversation_changelist' %}?status__exact=open">
+        {{ open_conversation_count }} customer conversation{{ open_conversation_count|pluralize }} awaiting a reply
+      </a>
+    </p>
+  </div>
+
+  <div class="module">
+    <h2>Recent customer orders</h2>
+    {% if recent_orders %}
+      <table>
+        <thead>
+          <tr><th>Order</th><th>Customer</th><th>Date</th><th>Status</th><th>Total</th></tr>
+        </thead>
+        <tbody>
+          {% for order in recent_orders %}
+            <tr>
+              <th><a href="{% url 'admin:store_order_change' order.pk %}">#{{ order.pk }}</a></th>
+              <td>{{ order.customer_name }}</td>
+              <td>{{ order.created_at|date:"j M Y, H:i" }}</td>
+              <td>{{ order.get_status_display }}</td>
+              <td>UGX {{ order.total|intcomma }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>No customer orders yet.</p>
+    {% endif %}
+    <p><a href="{% url 'admin:store_order_changelist' %}">View all orders</a></p>
+  </div>
+
+  <div class="module">
+    <h2>Customer messages needing a reply</h2>
+    {% if open_conversations %}
+      <ul>
+        {% for conversation in open_conversations %}
+          <li>
+            <a href="{% url 'admin:store_supportconversation_change' conversation.pk %}">
+              {{ conversation.subject }}
+            </a>
+            — {{ conversation.customer.get_full_name|default:conversation.customer.email }}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>No customer messages are waiting for a reply.</p>
+    {% endif %}
+    <p><a href="{% url 'admin:store_supportconversation_changelist' %}">View all conversations</a></p>
+  </div>
+
+  {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
+</div>
+{% endblock %}
