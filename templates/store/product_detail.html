@@ -7,8 +7,8 @@
   {% endif %}
 {% endblock %}
 {% block content %}
-  <div class="breadcrumbs"><a href="{% url 'store:product_list' %}">Shop</a> / {{ product.category.name }} / {{ product.name }}</div>
-  <section class="detail-layout">
+  <div class="container breadcrumbs"><a href="{% url 'store:product_list' %}">Shop</a> / {{ product.category.name }} / {{ product.name }}</div>
+  <section class="container detail-layout">
     <div>
       {% if product.has_3d_model %}
         <div class="product-viewer" data-product-viewer>

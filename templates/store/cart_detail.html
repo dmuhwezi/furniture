@@ -2,11 +2,11 @@
 {% load humanize %}
 {% block title %}Your cart | Modern Furniture{% endblock %}
 {% block content %}
-  <section class="page-heading"><p class="eyebrow">YOUR PICKS</p><h1>Your cart</h1></section>
+  <section class="container page-heading"><p class="eyebrow">YOUR PICKS</p><h1>Your cart</h1></section>
   {% if cart.is_empty %}
-    <div class="empty-state"><p>Your cart is waiting for something lovely.</p><a class="text-link" href="{% url 'store:product_list' %}">Explore the collection →</a></div>
+    <div class="container empty-state"><p>Your cart is waiting for something lovely.</p><a class="text-link" href="{% url 'store:product_list' %}">Explore the collection →</a></div>
   {% else %}
-    <div class="cart-layout">
+    <div class="container cart-layout">
       <div class="cart-items">
         {% for item in cart %}
           <article class="cart-row" data-cart-item data-unit-price="{{ item.product.price }}">
