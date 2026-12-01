@@ -18,13 +18,38 @@
           {% for order in orders %}
             <a class="account-list-row" href="{% url 'store:order_confirmation' order.id %}">
               <span><strong>Order #{{ order.id }}</strong><small>{{ order.created_at|date:"j M Y" }} · {{ order.get_payment_method_display }}</small></span>
-              <span class="account-list-end"><strong>UGX {{ order.total|intcomma }}</strong><small>{{ order.get_status_display }}</small></span>
+              <span class="account-list-end"><strong>UGX {{ order.total|intcomma }}</strong><small>{{ order.get_status_display }} · {{ order.get_payment_status_display }}</small></span>
             </a>
           {% endfor %}
         </div>
       {% else %}
         <p class="section-empty">Your orders will appear here after checkout.</p>
       {% endif %}
+    </div>
+    <div class="account-panel loyalty-panel">
+      <div class="section-heading">
+        <h2>Rewards</h2>
+        <strong class="loyalty-balance">{{ customer_profile.points_balance|default:0 }} points</strong>
+      </div>
+      <p class="summary-note">Earn 1 point per UGX 100 on delivered, paid orders. Each point can be redeemed for UGX 1 at checkout.</p>
+      {% if loyalty_transactions %}
+        <div class="account-list">
+          {% for transaction in loyalty_transactions %}
+            <div class="account-list-row">
+              <span><strong>{{ transaction.get_kind_display }}</strong><small>{% if transaction.order_id %}Order #{{ transaction.order_id }} · {% endif %}{{ transaction.created_at|date:"j M Y" }}</small></span>
+              <span class="account-list-end"><strong>{{ transaction.points }} points</strong></span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="section-empty">Points earned and redeemed will appear here.</p>
+      {% endif %}
+      <form class="marketing-preferences" method="post" action="{% url 'store:update_marketing_preferences' %}">
+        {% csrf_token %}
+        <label><input type="checkbox" name="marketing_opt_in" {% if customer_profile.marketing_opt_in %}checked{% endif %}> I agree to receive furniture offers and product news.</label>
+        <p class="form-help">SMS and WhatsApp delivery is not enabled. You can change this preference any time.</p>
+        <button class="button button-outline" type="submit">Save preferences</button>
+      </form>
     </div>
     <div class="account-panel">
       <div class="section-heading">

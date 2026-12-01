@@ -94,6 +94,8 @@
 .dashboard-stat-products { border-top-color: #56806c; }
 .dashboard-stat-customers { border-top-color: #6f82a0; }
 .dashboard-stat-quotes { border-top-color: #8b6d9c; }
+.dashboard-stat-inventory { border-top-color: #d29a43; }
+.dashboard-stat-payments { border-top-color: #587d9e; }
 
 .dashboard-stat span {
   color: #65756a;
@@ -386,6 +388,93 @@
   font-weight: 700;
 }
 
+.dashboard-subheading {
+  margin: 18px 18px 4px;
+  color: #294638;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.dashboard-inventory-list,
+.dashboard-payment-list {
+  display: grid;
+}
+
+.dashboard-inventory-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid #edf0ed;
+  color: #294638 !important;
+}
+
+.dashboard-inventory-row span,
+.dashboard-payment-details {
+  display: grid;
+  gap: 3px;
+}
+
+.dashboard-inventory-row strong,
+.dashboard-payment-details > strong {
+  font-size: 12px;
+}
+
+.dashboard-inventory-row small,
+.dashboard-payment-details > span {
+  color: #748078;
+  font-size: 10px;
+}
+
+.dashboard-inventory-row b {
+  flex: 0 0 auto;
+  color: #995535;
+  font-size: 12px;
+}
+
+.dashboard-empty-inline {
+  margin: 8px 18px 16px;
+  color: #758078;
+  font-size: 11px;
+}
+
+.dashboard-payment-card {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.dashboard-payment-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-payment-actions {
+  display: grid;
+  flex: 0 0 auto;
+  align-content: center;
+  gap: 7px;
+}
+
+.dashboard-payment-actions button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: #294638;
+  color: #fff;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.dashboard-payment-actions .dashboard-payment-reject {
+  background: #f3e7e1;
+  color: #8b4936;
+}
+
 .dashboard-quick-links {
   padding: 20px 22px 22px;
   border: 1px solid #e0e5e1;
@@ -437,6 +526,9 @@
   .dashboard-quick-link-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-panel-heading { padding: 16px; }
   .dashboard-message-list { padding: 10px; }
+  .dashboard-payment-card { align-items: flex-start; flex-direction: column; }
+  .dashboard-payment-actions { width: 100%; }
+  .dashboard-payment-actions button { width: 100%; }
 }
 
 @media (max-width: 420px) {

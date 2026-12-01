@@ -1,0 +1,46 @@
+{% extends "store/base.html" %}
+{% load humanize %}
+{% block title %}Promotions and campaigns | Modern Furniture{% endblock %}
+{% block content %}
+  <section class="container page-heading">
+    <p class="eyebrow">LIMITED-TIME OFFERS</p>
+    <h1>Promotions</h1>
+    <p>Use an active campaign code at checkout to apply its discount to eligible furniture.</p>
+  </section>
+  <section class="container campaign-grid">
+    {% for campaign in campaigns %}
+      <article class="campaign-card">
+        <p class="eyebrow">{% if campaign.ends_at %}ENDS {{ campaign.ends_at|date:"j M Y" }}{% else %}LIMITED-TIME OFFER{% endif %}</p>
+        <h2>{{ campaign.name }}</h2>
+        {% if campaign.description %}<p>{{ campaign.description|linebreaksbr }}</p>{% endif %}
+        <p class="campaign-discount">
+          {% if campaign.discount_type == "percentage" %}{{ campaign.discount_value|floatformat:0 }}% off{% else %}UGX {{ campaign.discount_value|intcomma }} off{% endif %}
+        </p>
+        <p class="campaign-code">Code <strong>{{ campaign.code }}</strong></p>
+        {% if campaign.products.exists %}
+          <div class="campaign-products">
+            {% for product in campaign.products.all %}
+              <a href="{{ product.get_absolute_url }}">{{ product.name }}</a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="summary-note">Applies to eligible items across the store.</p>
+        {% endif %}
+      </article>
+    {% empty %}
+      <p class="section-empty">There are no active promotional campaigns right now. Check back soon.</p>
+    {% endfor %}
+  </section>
+  {% if announcements %}
+    <section class="container announcement-list">
+      <p class="eyebrow">STORE ANNOUNCEMENTS</p>
+      {% for announcement in announcements %}
+        <article class="announcement-card">
+          <h2>{{ announcement.title }}</h2>
+          <p>{{ announcement.body|linebreaksbr }}</p>
+          {% if announcement.promotion %}<a class="text-link" href="{% url 'store:campaigns' %}">Use {{ announcement.promotion.code }} at checkout</a>{% endif %}
+        </article>
+      {% endfor %}
+    </section>
+  {% endif %}
+{% endblock %}

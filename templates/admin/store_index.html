@@ -42,12 +42,183 @@
         <strong>{{ available_product_count }}</strong>
         <small>In stock and visible</small>
       </a>
+      <a class="dashboard-stat dashboard-stat-inventory" href="{% url 'admin:store_product_changelist' %}?available__exact=1&amp;inventory_status=low_stock">
+        <span>Low stock</span>
+        <strong>{{ low_stock_products|length }}</strong>
+        <small>Threshold: {{ low_stock_threshold }} units</small>
+      </a>
+      <a class="dashboard-stat dashboard-stat-inventory" href="{% url 'admin:store_product_changelist' %}?available__exact=1&amp;inventory_status=out_of_stock">
+        <span>Out of stock</span>
+        <strong>{{ out_of_stock_count }}</strong>
+        <small>Visible products with no available units</small>
+      </a>
+      <a class="dashboard-stat dashboard-stat-inventory" href="{% url 'admin:store_order_changelist' %}?status__exact=placed">
+        <span>Reserved units</span>
+        <strong>{{ reserved_unit_count }}</strong>
+        <small>Held for active customer orders</small>
+      </a>
+      <a class="dashboard-stat dashboard-stat-payments" href="{% url 'admin:store_order_changelist' %}?payment_status__exact=awaiting_confirmation">
+        <span>Payment checks</span>
+        <strong>{{ awaiting_payment_count }}</strong>
+        <small>Mobile Money references to verify</small>
+      </a>
       <a class="dashboard-stat dashboard-stat-customers" href="{% url 'admin:auth_user_changelist' %}">
         <span>Customer accounts</span>
         <strong>{{ customer_count }}</strong>
         <small>Registered shoppers</small>
       </a>
+      <a class="dashboard-stat dashboard-stat-orders" href="{% url 'admin:store_supplierrequest_changelist' %}?status__exact=needs_review">
+        <span>Supplier requests</span>
+        <strong>{{ supplier_request_count }}</strong>
+        <small>Need staff review</small>
+      </a>
+      <a class="dashboard-stat dashboard-stat-payments" href="{% url 'admin:store_deliveryissue_changelist' %}?status__exact=open">
+        <span>Delivery issues</span>
+        <strong>{{ open_delivery_issue_count }}</strong>
+        <small>Open customer or driver reports</small>
+      </a>
+      <a class="dashboard-stat dashboard-stat-inventory" href="{% url 'admin:store_order_changelist' %}?status__exact=preparing">
+        <span>Inspections due</span>
+        <strong>{{ inspection_due_count }}</strong>
+        <small>Must pass before dispatch</small>
+      </a>
+      <a class="dashboard-stat dashboard-stat-messages" href="{% url 'admin:store_marketingcampaign_changelist' %}">
+        <span>Marketing opt-ins</span>
+        <strong>{{ marketing_opt_in_count }}</strong>
+        <small>{{ marketing_campaign_count }} draft campaign(s) · no external sending configured</small>
+      </a>
     </section>
+
+    <div class="dashboard-columns inventory-payment-columns">
+      <section class="dashboard-panel">
+        <header class="dashboard-panel-heading">
+          <div>
+            <p class="dashboard-eyebrow">LIVE INVENTORY</p>
+            <h2>Stock alerts</h2>
+          </div>
+          <a href="{% url 'admin:store_product_changelist' %}">Manage stock</a>
+        </header>
+        {% if low_stock_products %}
+          <div class="dashboard-inventory-list">
+            {% for product in low_stock_products %}
+              <a class="dashboard-inventory-row" href="{% url 'admin:store_product_change' product.pk %}">
+                <span><strong>{{ product.name }}</strong><small>Low stock alert</small></span>
+                <b>{{ product.stock }} left</b>
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="dashboard-empty-state"><strong>No low-stock alerts.</strong><p>Products with {{ low_stock_threshold }} or fewer available units will appear here.</p></div>
+        {% endif %}
+        <h3 class="dashboard-subheading">Out of stock</h3>
+        {% if out_of_stock_products %}
+          <div class="dashboard-inventory-list">
+            {% for product in out_of_stock_products %}
+              <a class="dashboard-inventory-row" href="{% url 'admin:store_product_change' product.pk %}">
+                <span><strong>{{ product.name }}</strong><small>Currently unavailable to order</small></span>
+                <b>0 left</b>
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="dashboard-empty-inline">All visible products have stock available.</p>
+        {% endif %}
+        <h3 class="dashboard-subheading">Reserved by customers</h3>
+        {% if reserved_items %}
+          <div class="dashboard-inventory-list">
+            {% for item in reserved_items %}
+              <a class="dashboard-inventory-row" href="{% url 'admin:store_order_change' item.order_id %}">
+                <span><strong>{{ item.product_name }}</strong><small>Order #{{ item.order_id }} · {{ item.order.customer_name }}</small></span>
+                <b>{{ item.quantity }} reserved</b>
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="dashboard-empty-inline">No products are currently reserved.</p>
+        {% endif %}
+      </section>
+
+      <section class="dashboard-panel">
+        <header class="dashboard-panel-heading">
+          <div>
+            <p class="dashboard-eyebrow">MOBILE MONEY</p>
+            <h2>Payment verification</h2>
+          </div>
+          <a href="{% url 'admin:store_order_changelist' %}?payment_status__exact=awaiting_confirmation">View all</a>
+        </header>
+        {% if payment_review_orders %}
+          <div class="dashboard-payment-list">
+            {% for order in payment_review_orders %}
+              <article class="dashboard-payment-card">
+                <div class="dashboard-payment-details">
+                  <strong>Order #{{ order.pk }} · {{ order.customer_name }}</strong>
+                  <span>{{ order.get_payment_method_display }} · {{ order.phone }}</span>
+                  <span>Ref: <b>{{ order.payment_reference }}</b> · UGX {{ order.total|intcomma }}</span>
+                </div>
+                <div class="dashboard-payment-actions">
+                  <form method="post" action="{% url 'admin:confirm-mobile-payment' order.pk %}">
+                    {% csrf_token %}
+                    <button type="submit">Confirm payment</button>
+                  </form>
+                  <form method="post" action="{% url 'admin:reject-mobile-payment' order.pk %}">
+                    {% csrf_token %}
+                    <button class="dashboard-payment-reject" type="submit">Reject and release stock</button>
+                  </form>
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="dashboard-empty-state"><strong>No payments need verification.</strong><p>Submitted Mobile Money transaction references will appear here.</p></div>
+        {% endif %}
+      </section>
+    </div>
+
+    <div class="dashboard-columns">
+      <section class="dashboard-panel">
+        <header class="dashboard-panel-heading">
+          <div>
+            <p class="dashboard-eyebrow">SUPPLY CHAIN</p>
+            <h2>Supplier requests to review</h2>
+          </div>
+          <a href="{% url 'admin:store_supplierrequest_changelist' %}">View all</a>
+        </header>
+        {% if supplier_requests %}
+          <div class="dashboard-inventory-list">
+            {% for supplier_request in supplier_requests %}
+              <a class="dashboard-inventory-row" href="{% url 'admin:store_supplierrequest_change' supplier_request.pk %}">
+                <span><strong>{{ supplier_request.order_item.product_name }}</strong><small>Order #{{ supplier_request.order_item.order_id }} · {{ supplier_request.supplier|default:"Supplier not assigned" }}</small></span>
+                <b>{{ supplier_request.quantity }} requested</b>
+              </a>
+            {% endfor %}
+          </div>
+          <p class="dashboard-empty-inline">Contact suppliers manually and record their response here; no supplier messages are sent automatically.</p>
+        {% else %}
+          <div class="dashboard-empty-state"><strong>No supplier requests need review.</strong><p>Made-to-order and custom-made requests will appear here.</p></div>
+        {% endif %}
+      </section>
+      <section class="dashboard-panel">
+        <header class="dashboard-panel-heading">
+          <div>
+            <p class="dashboard-eyebrow">DELIVERY EXCEPTIONS</p>
+            <h2>Open delivery issues</h2>
+          </div>
+          <a href="{% url 'admin:store_deliveryissue_changelist' %}?status__exact=open">View all</a>
+        </header>
+        {% if open_delivery_issues %}
+          <div class="dashboard-inventory-list">
+            {% for issue in open_delivery_issues %}
+              <a class="dashboard-inventory-row" href="{% url 'admin:store_deliveryissue_change' issue.pk %}">
+                <span><strong>Order #{{ issue.order_id }} · {{ issue.get_reason_display }}</strong><small>{{ issue.description|truncatechars:90 }}</small></span>
+                <b>Open</b>
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="dashboard-empty-state"><strong>No open delivery issues.</strong><p>Customer reports and delivery exceptions will appear here.</p></div>
+        {% endif %}
+      </section>
+    </div>
 
     <div class="dashboard-columns">
       <section class="dashboard-panel dashboard-inbox">
@@ -183,7 +354,15 @@
         <a href="{% url 'admin:store_category_changelist' %}"><strong>Categories</strong><span>Organize the shop collection</span></a>
         <a href="{% url 'admin:store_order_changelist' %}"><strong>Orders</strong><span>Review and update customer orders</span></a>
         <a href="{% url 'admin:store_customproductrequest_changelist' %}"><strong>Custom requests</strong><span>Review and price customer designs</span></a>
+        <a href="{% url 'admin:store_deliveryzone_changelist' %}"><strong>Delivery zones</strong><span>Set distance and service surcharges by area</span></a>
+        <a href="{% url 'admin:store_supplier_changelist' %}"><strong>Suppliers</strong><span>Manage supplier contacts and lead times</span></a>
+        <a href="{% url 'admin:store_supplierrequest_changelist' %}"><strong>Supplier requests</strong><span>Track manual purchasing and arrivals</span></a>
+        <a href="{% url 'admin:store_promotioncampaign_changelist' %}"><strong>Promotions</strong><span>Create limited-time discounts and codes</span></a>
+        <a href="{% url 'admin:store_marketingcampaign_changelist' %}"><strong>Marketing drafts</strong><span>Manage website announcements and opted-in audiences</span></a>
+        <a href="{% url 'admin:store_roominspiration_changelist' %}"><strong>Room inspiration</strong><span>Publish rooms and link shoppable products</span></a>
+        <a href="{% url 'admin:store_qualityinspection_changelist' %}"><strong>Quality inspections</strong><span>Record condition checks and photo evidence</span></a>
         <a href="{% url 'admin:store_supportconversation_changelist' %}"><strong>Customer messages</strong><span>Open any conversation</span></a>
+        <a href="{% url 'admin:store_storesettings_changelist' %}"><strong>Store settings</strong><span>Set payment numbers, service fees, and stock alerts</span></a>
         <a href="{% url 'admin:auth_user_changelist' %}"><strong>Accounts</strong><span>Manage staff and customer accounts</span></a>
       </div>
     </section>

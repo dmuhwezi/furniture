@@ -1,0 +1,37 @@
+{% extends "store/base.html" %}
+{% load humanize %}
+{% block title %}Room inspiration | Modern Furniture{% endblock %}
+{% block content %}
+  <section class="container page-heading">
+    <p class="eyebrow">DESIGNED TO FEEL LIKE HOME</p>
+    <h1>Room inspiration</h1>
+    <p>Explore complete room ideas and shop the furniture selected for each space.</p>
+  </section>
+  <section class="container room-inspiration-grid">
+    {% for room in rooms %}
+      <article class="inspiration-card">
+        <img src="{{ room.image.url }}" alt="{{ room.title }}" loading="lazy">
+        <div class="inspiration-copy">
+          <p class="eyebrow">{{ room.get_room_type_display }}</p>
+          <h2>{{ room.title }}</h2>
+          {% if room.description %}<p>{{ room.description|linebreaksbr }}</p>{% endif %}
+          {% if room.products.exists %}
+            <h3>Shop this room</h3>
+            <div class="inspiration-products">
+              {% for product in room.products.all %}
+                <a class="inspiration-product" href="{{ product.get_absolute_url }}">
+                  {% if product.image_url %}<img src="{{ product.image_url }}" alt="" loading="lazy">{% endif %}
+                  <span><strong>{{ product.name }}</strong><small>UGX {{ product.price|intcomma }}</small></span>
+                </a>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="summary-note">Furniture for this room is being added.</p>
+          {% endif %}
+        </div>
+      </article>
+    {% empty %}
+      <p class="section-empty">Room inspiration is being curated. Please check back soon.</p>
+    {% endfor %}
+  </section>
+{% endblock %}

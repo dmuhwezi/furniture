@@ -1,0 +1,59 @@
+{% extends "store/base.html" %}
+{% load humanize %}
+{% block title %}Compare furniture | Modern Furniture{% endblock %}
+{% block content %}
+  <section class="container page-heading">
+    <p class="eyebrow">MAKE THE RIGHT CHOICE</p>
+    <h1>Compare furniture</h1>
+    <p>Compare price, material, dimensions and quality before you decide.</p>
+  </section>
+  <section class="container comparison-section" data-compare-page>
+    {% if products|length >= 2 %}
+      <div class="comparison-table-wrap">
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th scope="col">Product details</th>
+              {% for product in products %}
+                <th scope="col">
+                  <a class="comparison-product-name" href="{{ product.get_absolute_url }}">{{ product.name }}</a>
+                  {% if product.image_url %}<img class="comparison-product-image" src="{{ product.image_url }}" alt="{{ product.name }}" loading="lazy">{% endif %}
+                  <button class="comparison-remove-button" type="button" data-compare-remove="{{ product.id }}">Remove</button>
+                </th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Price</th>
+              {% for product in products %}<td><strong class="comparison-price">UGX {{ product.price|intcomma }}</strong></td>{% endfor %}
+            </tr>
+            <tr>
+              <th scope="row">Material</th>
+              {% for product in products %}<td>{{ product.material|default:"Not specified" }}</td>{% endfor %}
+            </tr>
+            <tr>
+              <th scope="row">Dimensions</th>
+              {% for product in products %}<td>{{ product.dimensions|default:"Not specified" }}</td>{% endfor %}
+            </tr>
+            <tr>
+              <th scope="row">Quality</th>
+              {% for product in products %}<td>{{ product.get_quality_tier_display|default:"Not specified" }}</td>{% endfor %}
+            </tr>
+            <tr>
+              <th scope="row">Availability</th>
+              {% for product in products %}<td>{% if product.stock %}{{ product.stock }} in stock{% else %}Out of stock{% endif %}</td>{% endfor %}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="comparison-note">Product materials, sizes and quality tiers are supplied by the store. Items without completed details are marked “Not specified.”</p>
+    {% else %}
+      <div class="empty-state comparison-empty">
+        <h2>Select at least two products</h2>
+        <p>Use “Add to compare” on product cards, then compare up to three items side by side.</p>
+        <a class="button" href="{% url 'store:product_list' %}">Browse furniture</a>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

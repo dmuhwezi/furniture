@@ -1,19 +1,40 @@
+import tempfile
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.staticfiles.finders import find
 from django.db.models import F
-from django.test import TestCase
+from django.forms.models import model_to_dict
+from django.test import RequestFactory, TestCase
 from django.test.utils import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
+from .inventory import expire_unpaid_mobile_money_orders
+from .admin import OrderAdmin, OrderAdminForm, store_admin_site
+from .forms import PaymentReferenceForm
 from .models import (
     Category,
     CustomProductRequest,
     CustomerProfile,
+    DeliveryIssue,
+    DeliveryIssuePhoto,
+    DeliveryZone,
+    LoyaltyTransaction,
+    MarketingCampaign,
     Order,
     OrderItem,
     Product,
     ProductCustomizationOption,
     ProductImage,
+    PromotionCampaign,
+    QualityInspection,
+    QualityInspectionPhoto,
+    RoomInspiration,
+    StoreSettings,
+    Supplier,
+    SupplierRequest,
     SupportConversation,
     SupportMessage,
 )
@@ -22,6 +43,9 @@ from .models import (
 class StorefrontTests(TestCase):
     def setUp(self):
         self.category = Category.objects.create(name="Test Seating", slug="test-seating")
+        self.delivery_date = (
+            timezone.localdate() + timedelta(days=2)
+        ).isoformat()
         self.product = Product.objects.create(
             category=self.category,
             name="Oak Lounge Chair",
@@ -41,6 +65,17 @@ class StorefrontTests(TestCase):
         CustomerProfile.objects.create(user=user, phone=phone)
         return user
 
+    def checkout_data(self, **overrides):
+        data = {
+            "customer_name": "Alex Customer",
+            "email": "alex@example.com",
+            "phone": "+256741346207",
+            "address": "123 Main Street",
+            "requested_delivery_date": self.delivery_date,
+        }
+        data.update(overrides)
+        return data
+
     def test_product_list_and_detail_are_available(self):
         response = self.client.get(reverse("store:product_list"))
         self.assertContains(response, "Oak Lounge Chair")
@@ -56,13 +91,206 @@ class StorefrontTests(TestCase):
         ):
             self.assertContains(response, photo_id)
         self.assertNotContains(response, "<model-viewer")
-
         response = self.client.get(
             reverse("store:product_detail", args=[self.product.slug])
         )
         self.assertContains(response, "A comfortable chair.")
         self.assertContains(response, "UGX 249,000")
         self.assertNotContains(response, "<model-viewer")
+
+    def test_product_comparison_shows_verified_fields_and_missing_values(self):
+        self.product.material = "Solid oak"
+        self.product.dimensions = "90 × 75 × 80 cm"
+        self.product.quality_tier = Product.QualityTier.PREMIUM
+        self.product.save(update_fields=["material", "dimensions", "quality_tier"])
+        second_product = Product.objects.create(
+            category=self.category,
+            name="Walnut Side Table",
+            slug="walnut-side-table",
+            description="A compact side table.",
+            price="125000",
+            stock=2,
+        )
+
+        response = self.client.get(
+            reverse("store:product_comparison"),
+            {"products": f"{self.product.pk},{second_product.pk}"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "UGX 249,000")
+        self.assertContains(response, "Solid oak")
+        self.assertContains(response, "90 × 75 × 80 cm")
+        self.assertContains(response, "Premium")
+        self.assertContains(response, "Not specified")
+
+    def test_mobile_money_checkout_snapshots_fees_and_verifies_reference(self):
+        StoreSettings.objects.create(
+            mtn_payment_number="0770123456",
+            mtn_payment_instructions="Use the merchant number shown above.",
+            delivery_fee=25000,
+            installation_fee=35000,
+        )
+        self.client.post(
+            reverse("store:cart_add", args=[self.product.id]), {"quantity": 1}
+        )
+        customer = self.create_customer()
+        self.client.force_login(customer)
+
+        response = self.client.post(
+            reverse("store:checkout"),
+            {
+                "customer_name": "Alex Customer",
+                "email": "alex@example.com",
+                "phone": "+256741346207",
+                "address": "123 Main Street",
+                "requested_delivery_date": self.delivery_date,
+                "payment_method": Order.PaymentMethod.MTN_MOBILE_MONEY,
+                "delivery_option": Order.DeliveryOption.DELIVERY_INSTALLATION,
+            },
+        )
+
+        order = Order.objects.get()
+        self.assertRedirects(
+            response, reverse("store:order_confirmation", args=[order.pk])
+        )
+        self.assertEqual(order.total, 309000)
+        self.assertEqual(order.delivery_fee, 25000)
+        self.assertEqual(order.installation_fee, 35000)
+        self.assertIsNotNone(order.reservation_expires_at)
+        self.assertTrue(OrderItem.objects.get(order=order).inventory_reserved)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 2)
+
+        confirmation = self.client.get(
+            reverse("store:order_confirmation", args=[order.pk])
+        )
+        self.assertContains(confirmation, "0770123456")
+        self.assertContains(confirmation, "merchant number shown above")
+        reference_response = self.client.post(
+            reverse("store:submit_payment_reference", args=[order.pk]),
+            {"reference": "MTN-TXN-9812"},
+        )
+        self.assertRedirects(
+            reference_response,
+            reverse("store:order_confirmation", args=[order.pk]),
+        )
+        order.refresh_from_db()
+        self.assertEqual(
+            order.payment_status, Order.PaymentStatus.AWAITING_CONFIRMATION
+        )
+        self.assertEqual(order.payment_reference, "MTN-TXN-9812")
+        self.assertIsNone(order.reservation_expires_at)
+        duplicate_order = Order.objects.create(
+            customer=customer,
+            customer_name="Alex Customer",
+            email="alex@example.com",
+            phone="+256741346207",
+            address="123 Main Street",
+            payment_method=Order.PaymentMethod.MTN_MOBILE_MONEY,
+        )
+        duplicate_form = PaymentReferenceForm(
+            {"reference": "mtn-txn-9812"}, order=duplicate_order
+        )
+        self.assertFalse(duplicate_form.is_valid())
+
+        staff = get_user_model().objects.create_superuser(
+            username="staff@example.com",
+            email="staff@example.com",
+            password="DramaticBloom!Furniture8472",
+        )
+        self.client.force_login(staff)
+        verification_response = self.client.post(
+            reverse("admin:confirm-mobile-payment", args=[order.pk])
+        )
+        self.assertRedirects(verification_response, reverse("admin:index"))
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PAID)
+
+    def test_expired_mobile_money_reservation_restores_available_stock(self):
+        StoreSettings.objects.create(low_stock_threshold=3)
+        order = Order.objects.create(
+            customer_name="Alex Customer",
+            email="alex@example.com",
+            phone="+256741346207",
+            address="123 Main Street",
+            payment_method=Order.PaymentMethod.AIRTEL_MONEY,
+            reservation_expires_at=timezone.now() - timedelta(seconds=1),
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name=self.product.name,
+            price=self.product.price,
+            quantity=2,
+            inventory_reserved=True,
+        )
+        Product.objects.filter(pk=self.product.pk).update(stock=1)
+
+        expired_count = expire_unpaid_mobile_money_orders()
+
+        order.refresh_from_db()
+        item = OrderItem.objects.get(order=order)
+        self.product.refresh_from_db()
+        self.assertEqual(expired_count, 1)
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertEqual(order.payment_status, Order.PaymentStatus.EXPIRED)
+        self.assertFalse(item.inventory_reserved)
+        self.assertEqual(self.product.stock, 3)
+        Product.objects.create(
+            category=self.category,
+            name="Unavailable Desk",
+            slug="unavailable-desk",
+            description="A sold-out desk.",
+            price="100000",
+            stock=0,
+        )
+        staff = get_user_model().objects.create_superuser(
+            username="inventory@example.com",
+            email="inventory@example.com",
+            password="DramaticBloom!Furniture8472",
+        )
+        self.client.force_login(staff)
+        dashboard = self.client.get(reverse("admin:index"))
+        self.assertIn(self.product, dashboard.context["low_stock_products"])
+        self.assertEqual(dashboard.context["out_of_stock_count"], 1)
+        self.assertEqual(dashboard.context["reserved_unit_count"], 0)
+        self.assertContains(dashboard, "Oak Lounge Chair")
+        self.assertContains(dashboard, "Unavailable Desk")
+
+    def test_admin_cancellation_releases_reserved_stock_once(self):
+        order = Order.objects.create(
+            customer_name="Alex Customer",
+            email="alex@example.com",
+            phone="+256741346207",
+            address="123 Main Street",
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name=self.product.name,
+            price=self.product.price,
+            quantity=2,
+            inventory_reserved=True,
+        )
+        Product.objects.filter(pk=self.product.pk).update(stock=1)
+        staff = get_user_model().objects.create_superuser(
+            username="orders@example.com",
+            email="orders@example.com",
+            password="DramaticBloom!Furniture8472",
+        )
+        request = RequestFactory().post("/admin/")
+        request.user = staff
+        order.status = Order.Status.CANCELLED
+        order_admin = OrderAdmin(Order, store_admin_site)
+
+        order_admin.save_model(request, order, None, change=True)
+        order_admin.save_model(request, order, None, change=True)
+
+        self.product.refresh_from_db()
+        item = OrderItem.objects.get(order=order)
+        self.assertEqual(self.product.stock, 3)
+        self.assertFalse(item.inventory_reserved)
 
     def test_product_detail_uses_interactive_viewer_when_model_is_uploaded(self):
         self.product.model_3d = "product_models/oak-lounge-chair.glb"
@@ -317,6 +545,7 @@ class StorefrontTests(TestCase):
                 "email": "alex@example.com",
                 "phone": "+256741346207",
                 "address": "123 Main Street",
+                "requested_delivery_date": self.delivery_date,
             },
         )
         order = Order.objects.get()
@@ -370,6 +599,7 @@ class StorefrontTests(TestCase):
                 "email": "alex@example.com",
                 "phone": "+256741346207",
                 "address": "123 Main Street",
+                "requested_delivery_date": self.delivery_date,
             },
         )
 
@@ -455,6 +685,7 @@ class StorefrontTests(TestCase):
                 "email": "alex@example.com",
                 "phone": "+256741346207",
                 "address": "123 Main Street",
+                "requested_delivery_date": self.delivery_date,
             },
         )
 
@@ -508,6 +739,7 @@ class StorefrontTests(TestCase):
                 "email": "alex@example.com",
                 "phone": "+256741346207",
                 "address": "123 Main Street",
+                "requested_delivery_date": self.delivery_date,
             },
         )
 
@@ -535,6 +767,7 @@ class StorefrontTests(TestCase):
                 "email": "guest@example.com",
                 "phone": "+256741346207",
                 "address": "123 Main Street",
+                "requested_delivery_date": self.delivery_date,
             },
         )
         self.assertRedirects(
@@ -563,6 +796,7 @@ class StorefrontTests(TestCase):
                 "email": "alex@example.com",
                 "phone": "+256741346207",
                 "address": "123 Main Street",
+                "requested_delivery_date": self.delivery_date,
             },
         )
         order = Order.objects.get()
@@ -577,6 +811,305 @@ class StorefrontTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+    def test_delivery_zone_campaign_and_reward_discounts_are_snapshotted(self):
+        self.product.delivery_size = Product.DeliverySize.LARGE
+        self.product.save(update_fields=["delivery_size"])
+        StoreSettings.objects.create(
+            installation_fee=5000,
+            packaging_removal_fee=2500,
+        )
+        zone = DeliveryZone.objects.create(
+            name="Mbarara North",
+            distance_km="10",
+            base_fee=5000,
+            fee_per_km=1000,
+            large_item_surcharge=10000,
+            difficult_access_fee=5000,
+        )
+        campaign = PromotionCampaign.objects.create(
+            name="Weekend offer",
+            code="SAVE10",
+            discount_type=PromotionCampaign.DiscountType.PERCENTAGE,
+            discount_value=10,
+        )
+        self.client.post(
+            reverse("store:cart_add", args=[self.product.id]),
+            {"quantity": 2},
+        )
+        customer = self.create_customer()
+        profile = customer.customer_profile
+        profile.points_balance = 1000
+        profile.save(update_fields=["points_balance"])
+        self.client.force_login(customer)
+
+        response = self.client.post(
+            reverse("store:checkout"),
+            self.checkout_data(
+                delivery_zone=zone.pk,
+                difficult_access="on",
+                delivery_option=Order.DeliveryOption.DELIVERY_INSTALLATION_PACKAGING,
+                promotion_code="save10",
+                points_to_redeem=500,
+            ),
+        )
+
+        order = Order.objects.get()
+        self.assertRedirects(
+            response, reverse("store:order_confirmation", args=[order.pk])
+        )
+        self.assertEqual(order.delivery_fee, 40000)
+        self.assertEqual(order.installation_fee, 5000)
+        self.assertEqual(order.packaging_removal_fee, 2500)
+        self.assertEqual(order.promotion, campaign)
+        self.assertEqual(order.promotion_discount, 49800)
+        self.assertEqual(order.redeemed_points, 500)
+        self.assertEqual(order.total, 495200)
+        self.assertEqual(order.required_vehicle_type, Order.VehicleType.LARGE_TRUCK)
+        profile.refresh_from_db()
+        self.assertEqual(profile.points_balance, 500)
+        self.assertTrue(
+            LoyaltyTransaction.objects.filter(
+                order=order, kind=LoyaltyTransaction.Kind.REDEEM, points=500
+            ).exists()
+        )
+
+        staff = get_user_model().objects.create_superuser(
+            username="fulfilment@example.com",
+            email="fulfilment@example.com",
+            password="DramaticBloom!Furniture8472",
+        )
+        request = RequestFactory().post("/admin/")
+        request.user = staff
+        order.status = Order.Status.CANCELLED
+        OrderAdmin(Order, store_admin_site).save_model(
+            request, order, None, change=True
+        )
+        profile.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(profile.points_balance, 1000)
+        self.assertEqual(self.product.stock, 3)
+        self.assertTrue(
+            LoyaltyTransaction.objects.filter(
+                order=order, kind=LoyaltyTransaction.Kind.REFUND, points=500
+            ).exists()
+        )
+
+    def test_made_to_order_checkout_creates_internal_supplier_request(self):
+        supplier = Supplier.objects.create(
+            name="Mbarara Furniture Works", lead_time_days=12
+        )
+        self.product.stock = 0
+        self.product.made_to_order = True
+        self.product.supplier = supplier
+        self.product.save(update_fields=["stock", "made_to_order", "supplier"])
+        self.assertContains(
+            self.client.get(reverse("store:product_list")), "Oak Lounge Chair"
+        )
+        self.client.post(
+            reverse("store:cart_add", args=[self.product.id]),
+            {"quantity": 2},
+        )
+        customer = self.create_customer()
+        self.client.force_login(customer)
+
+        response = self.client.post(
+            reverse("store:checkout"), self.checkout_data()
+        )
+
+        order = Order.objects.get()
+        order_item = OrderItem.objects.get(order=order)
+        supplier_request = SupplierRequest.objects.get(order_item=order_item)
+        self.assertRedirects(
+            response, reverse("store:order_confirmation", args=[order.pk])
+        )
+        self.assertEqual(supplier_request.supplier, supplier)
+        self.assertEqual(supplier_request.quantity, 2)
+        self.assertEqual(
+            supplier_request.status, SupplierRequest.Status.NEEDS_REVIEW
+        )
+        self.assertFalse(order_item.inventory_reserved)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 0)
+
+    def test_inspection_is_required_before_dispatch_and_delivery_code_awards_points(self):
+        customer = self.create_customer()
+        order = Order.objects.create(
+            customer=customer,
+            customer_name="Alex Customer",
+            email="alex@example.com",
+            phone="+256741346207",
+            address="123 Main Street",
+            payment_status=Order.PaymentStatus.PAID,
+            status=Order.Status.PREPARING,
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name=self.product.name,
+            price=self.product.price,
+            quantity=1,
+        )
+        staff = get_user_model().objects.create_superuser(
+            username="inspection@example.com",
+            email="inspection@example.com",
+            password="DramaticBloom!Furniture8472",
+        )
+        request = RequestFactory().post("/admin/")
+        request.user = staff
+        order_admin = OrderAdmin(Order, store_admin_site)
+
+        data = model_to_dict(order)
+        data.update(status=Order.Status.DISPATCHED, delivery_code="")
+        form = OrderAdminForm(data=data, instance=order)
+        self.assertFalse(form.is_valid())
+        self.assertIn("status", form.errors)
+
+        inspection = QualityInspection.objects.create(
+            order=order,
+            inspector=staff,
+            condition_notes="Frame and upholstery checked; matches the order.",
+            matches_order=True,
+            passed=True,
+        )
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                QualityInspectionPhoto.objects.create(
+                    inspection=inspection,
+                    image=SimpleUploadedFile(
+                        "inspection.jpg", b"evidence", content_type="image/jpeg"
+                    ),
+                    caption="Before dispatch",
+                )
+                self.assertEqual(inspection.photos.count(), 1)
+
+        data = model_to_dict(order)
+        data.update(status=Order.Status.DISPATCHED, delivery_code="")
+        form = OrderAdminForm(data=data, instance=order)
+        self.assertTrue(form.is_valid(), form.errors)
+        order_admin.save_model(request, form.save(commit=False), form, change=True)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.DISPATCHED)
+
+        data = model_to_dict(order)
+        data.update(status=Order.Status.OUT_FOR_DELIVERY, delivery_code="")
+        form = OrderAdminForm(data=data, instance=order)
+        self.assertTrue(form.is_valid(), form.errors)
+        order_admin.save_model(request, form.save(commit=False), form, change=True)
+        order.refresh_from_db()
+        self.client.force_login(customer)
+        response = self.client.get(
+            reverse("store:order_confirmation", args=[order.pk])
+        )
+        self.assertContains(response, order.delivery_confirmation_code)
+        self.assertContains(response, "Order tracking")
+
+        data = model_to_dict(order)
+        data.update(status=Order.Status.DELIVERED, delivery_code="000000")
+        form = OrderAdminForm(data=data, instance=order)
+        self.assertFalse(form.is_valid())
+        self.assertIn("delivery_code", form.errors)
+        data["delivery_code"] = order.delivery_confirmation_code
+        form = OrderAdminForm(data=data, instance=order)
+        self.assertTrue(form.is_valid(), form.errors)
+        order_admin.save_model(request, form.save(commit=False), form, change=True)
+        order.refresh_from_db()
+        profile = customer.customer_profile
+        profile.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.DELIVERED)
+        self.assertEqual(profile.points_balance, 2490)
+        self.assertEqual(
+            LoyaltyTransaction.objects.filter(
+                order=order, kind=LoyaltyTransaction.Kind.EARN
+            ).count(),
+            1,
+        )
+
+    def test_customer_can_report_delivery_issue_with_photo_evidence(self):
+        customer = self.create_customer()
+        order = Order.objects.create(
+            customer=customer,
+            customer_name="Alex Customer",
+            email="alex@example.com",
+            phone="+256741346207",
+            address="123 Main Street",
+            status=Order.Status.OUT_FOR_DELIVERY,
+        )
+        self.client.force_login(customer)
+
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                response = self.client.post(
+                    reverse("store:report_delivery_issue", args=[order.pk]),
+                    {
+                        "reason": DeliveryIssue.Reason.DAMAGED,
+                        "description": "The side panel arrived damaged.",
+                        "photos": SimpleUploadedFile(
+                            "damage.jpg", b"evidence", content_type="image/jpeg"
+                        ),
+                    },
+                )
+                issue = DeliveryIssue.objects.get(order=order)
+                self.assertEqual(issue.photos.count(), 1)
+                self.assertTrue(issue.photos.first().image.name.endswith(".jpg"))
+
+        order.refresh_from_db()
+        self.assertRedirects(
+            response, reverse("store:order_confirmation", args=[order.pk])
+        )
+        self.assertEqual(order.status, Order.Status.FAILED_DELIVERY)
+        self.assertEqual(
+            DeliveryIssuePhoto.objects.get(issue=issue).caption,
+            "",
+        )
+
+    def test_campaign_room_inspiration_and_marketing_preferences_are_visible(self):
+        campaign = PromotionCampaign.objects.create(
+            name="Weekend room drop",
+            code="ROOM20",
+            description="A short furniture promotion.",
+            discount_type=PromotionCampaign.DiscountType.PERCENTAGE,
+            discount_value=20,
+        )
+        announcement = MarketingCampaign.objects.create(
+            title="New arrivals",
+            channel=MarketingCampaign.Channel.WEBSITE,
+            body="Fresh furniture is available.",
+            status=MarketingCampaign.Status.READY,
+            publish_on_site=True,
+            promotion=campaign,
+        )
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                room = RoomInspiration.objects.create(
+                    title="Warm dining room",
+                    slug="warm-dining-room",
+                    room_type=RoomInspiration.RoomType.DINING,
+                    description="Natural wood and soft textures.",
+                    image=SimpleUploadedFile(
+                        "dining.jpg", b"room", content_type="image/jpeg"
+                    ),
+                )
+                room.products.add(self.product)
+                campaign_response = self.client.get(reverse("store:campaigns"))
+                room_response = self.client.get(
+                    reverse("store:room_inspiration")
+                )
+                self.assertContains(campaign_response, "ROOM20")
+                self.assertContains(campaign_response, announcement.title)
+                self.assertContains(room_response, room.title)
+                self.assertContains(room_response, self.product.name)
+
+        customer = self.create_customer()
+        self.client.force_login(customer)
+        response = self.client.post(
+            reverse("store:update_marketing_preferences"),
+            {"marketing_opt_in": "on"},
+        )
+        self.assertRedirects(response, reverse("store:account"))
+        customer.customer_profile.refresh_from_db()
+        self.assertTrue(customer.customer_profile.marketing_opt_in)
+        self.assertIsNotNone(customer.customer_profile.marketing_opt_in_at)
 
     def test_registration_creates_account_and_normalizes_uganda_phone(self):
         response = self.client.post(

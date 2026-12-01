@@ -37,14 +37,14 @@
             <article class="cart-row" data-cart-item data-unit-price="{{ item.unit_price }}">
               <a class="cart-thumb" href="{{ item.product.get_absolute_url }}">{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.product.name }}">{% else %}<div class="image-placeholder"><span>{{ item.product.category.name }}</span></div>{% endif %}</a>
               <div class="cart-product">
-                <p class="eyebrow">{{ item.product.category.name }}</p>
+                <p class="eyebrow">{{ item.product.category.name }}{% if item.product.made_to_order %} · MADE TO ORDER{% endif %}</p>
                 <h2><a href="{{ item.product.get_absolute_url }}">{{ item.product.name }}</a></h2>
                 <p>UGX {{ item.unit_price|intcomma }} each</p>
                 {% if item.customizations %}
                   <ul class="cart-customizations">{% for label, value in item.customizations.items %}<li><strong>{{ label }}:</strong> {{ value }}</li>{% endfor %}</ul>
                 {% endif %}
               </div>
-              <form method="post" action="{% url 'store:cart_update' item.line_id %}" class="quantity-form">{% csrf_token %}<label class="sr-only" for="qty-{{ forloop.counter }}">Quantity</label><input id="qty-{{ forloop.counter }}" name="quantity" type="number" min="1" max="{{ item.product.stock }}" value="{{ item.quantity }}" data-cart-quantity data-saved-quantity="{{ item.quantity }}"><button class="text-button" type="submit">Update</button></form>
+              <form method="post" action="{% url 'store:cart_update' item.line_id %}" class="quantity-form">{% csrf_token %}<label class="sr-only" for="qty-{{ forloop.counter }}">Quantity</label><input id="qty-{{ forloop.counter }}" name="quantity" type="number" min="1" {% if not item.product.made_to_order %}max="{{ item.product.stock }}"{% endif %} value="{{ item.quantity }}" data-cart-quantity data-saved-quantity="{{ item.quantity }}"><button class="text-button" type="submit">Update</button></form>
               <strong data-cart-line-total>UGX {{ item.line_total|intcomma }}</strong>
               <form method="post" action="{% url 'store:cart_remove' item.line_id %}">{% csrf_token %}<button class="text-button" type="submit">Remove</button></form>
             </article>

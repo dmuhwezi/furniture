@@ -2,23 +2,43 @@
 {% load humanize %}
 {% block title %}Checkout | Modern Furniture{% endblock %}
 {% block content %}
-  <section class="container page-heading"><p class="eyebrow">ALMOST YOURS</p><h1>Checkout</h1><p>Place your order now and pay cash when it is delivered.</p></section>
+  <section class="container page-heading"><p class="eyebrow">ALMOST YOURS</p><h1>Checkout</h1><p>Choose your payment method and delivery service to complete your order.</p></section>
   <div class="container cart-layout checkout-layout">
-    <form method="post" class="checkout-form">
+    <form method="post" class="checkout-form" data-checkout-form
+      data-base-total="{{ total }}"
+      data-promotion-discount="{{ promotion_discount }}"
+      data-loyalty-discount="{{ loyalty_discount }}">
       {% csrf_token %}
       {% for field in form %}
-        <div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>
+        <div class="form-field{% if field.field.widget.input_type == 'checkbox' %} form-field-checkbox{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<p class="form-help">{{ field.help_text }}</p>{% endif %}
+          {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
       {% endfor %}
       {% if form.non_field_errors %}<div class="field-error">{{ form.non_field_errors }}</div>{% endif %}
-      <button class="button" type="submit">Place cash-on-delivery order</button>
+      <p class="form-help">Mobile Money orders reserve available stock for 15 minutes until you submit a transaction reference.</p>
+      <button class="button" type="submit">Place order</button>
     </form>
-    <aside class="order-summary"><p class="eyebrow">ORDER SUMMARY</p>
+    <aside class="order-summary" data-checkout-summary
+      data-delivery-fee="{{ delivery_fee }}"
+      data-installation-fee="{{ installation_fee }}"
+      data-packaging-fee="{{ packaging_removal_fee }}"
+      data-zone-pricing="{% if zone_fee_options %}true{% else %}false{% endif %}">
+      <p class="eyebrow">ORDER SUMMARY</p>
       {% for item in cart %}
         <div class="summary-line"><span>{{ item.quantity }} × {{ item.product.name }}</span><strong>UGX {{ item.line_total|intcomma }}</strong></div>
         {% if item.customizations %}<p class="summary-note">{% for label, value in item.customizations.items %}{% if not forloop.first %} · {% endif %}{{ label }}: {{ value }}{% endfor %}</p>{% endif %}
       {% endfor %}
-      <div class="summary-line summary-total"><span>Total</span><strong>UGX {{ total|intcomma }}</strong></div>
-      <p class="summary-note">Payment is due when your furniture is delivered.</p>
+      <div class="summary-line"><span>Delivery</span><strong data-checkout-delivery>UGX {{ delivery_fee|intcomma }}</strong></div>
+      <div class="summary-line" data-checkout-installation-line{% if selected_delivery_option != "delivery_installation" %} hidden{% endif %}><span>Installation</span><strong data-checkout-installation>UGX {{ installation_fee|intcomma }}</strong></div>
+      <div class="summary-line" data-checkout-packaging-line{% if selected_delivery_option != "delivery_installation_packaging" %} hidden{% endif %}><span>Packaging removal</span><strong data-checkout-packaging>UGX {{ packaging_removal_fee|intcomma }}</strong></div>
+      <div class="summary-line{% if not promotion_discount %} d-none{% endif %}" data-checkout-promotion-line><span>Promotion discount</span><strong data-checkout-promotion>- UGX {{ promotion_discount|intcomma }}</strong></div>
+      <div class="summary-line{% if not loyalty_discount %} d-none{% endif %}" data-checkout-loyalty-line><span>Rewards discount</span><strong data-checkout-loyalty>- UGX {{ loyalty_discount|intcomma }}</strong></div>
+      <div class="summary-line summary-total"><span>Total</span><strong data-checkout-total>UGX {{ checkout_total|intcomma }}</strong></div>
+      <p class="summary-note">Zone estimates use the configured route distance, furniture size, and access charges. Staff will confirm your preferred delivery date.</p>
     </aside>
   </div>
+  {{ zone_fee_options|json_script:"checkout-zone-fees" }}
 {% endblock %}
