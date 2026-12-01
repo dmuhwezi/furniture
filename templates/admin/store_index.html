@@ -1,79 +1,141 @@
 {% extends "admin/index.html" %}
-{% load humanize %}
+{% load humanize static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'store/admin.css' %}">
+{% endblock %}
+
+{% block coltype %}colM{% endblock %}
+{% block content_title %}{% endblock %}
+{% block sidebar %}{% endblock %}
 
 {% block content %}
-<div id="content-main">
-  <div class="module">
-    <h2>Needs attention</h2>
-    <p>
-      <a href="{% url 'admin:store_order_changelist' %}?status__exact=placed">
-        {{ pending_order_count }} order{{ pending_order_count|pluralize }} awaiting processing
+  <div class="store-admin-dashboard">
+    <header class="dashboard-welcome">
+      <div>
+        <p class="dashboard-eyebrow">STORE MANAGEMENT</p>
+        <h1>Store overview</h1>
+        <p>Keep orders moving and answer customer questions from one place.</p>
+      </div>
+      <a class="dashboard-primary-action" href="{% url 'admin:store_product_add' %}">Add a product</a>
+    </header>
+
+    <section class="dashboard-stats" aria-label="Store summary">
+      <a class="dashboard-stat dashboard-stat-orders" href="{% url 'admin:store_order_changelist' %}?status__exact=placed">
+        <span>New orders</span>
+        <strong>{{ pending_order_count }}</strong>
+        <small>Awaiting processing</small>
       </a>
-    </p>
-    <p>
-      <a href="{% url 'admin:store_supportconversation_changelist' %}?status__exact=open">
-        {{ open_conversation_count }} customer conversation{{ open_conversation_count|pluralize }} awaiting a reply
+      <a class="dashboard-stat dashboard-stat-messages" href="{% url 'admin:store_supportconversation_changelist' %}?status__exact=open">
+        <span>Messages to reply</span>
+        <strong>{{ open_conversation_count }}</strong>
+        <small>Customer conversations open</small>
       </a>
-    </p>
-  </div>
+      <a class="dashboard-stat dashboard-stat-products" href="{% url 'admin:store_product_changelist' %}">
+        <span>Available products</span>
+        <strong>{{ available_product_count }}</strong>
+        <small>In stock and visible</small>
+      </a>
+      <a class="dashboard-stat dashboard-stat-customers" href="{% url 'admin:auth_user_changelist' %}">
+        <span>Customer accounts</span>
+        <strong>{{ customer_count }}</strong>
+        <small>Registered shoppers</small>
+      </a>
+    </section>
 
-  <div class="module">
-    <h2>Recent customer orders</h2>
-    {% if recent_orders %}
-      <table>
-        <thead>
-          <tr><th>Order</th><th>Customer</th><th>Date</th><th>Status</th><th>Total</th></tr>
-        </thead>
-        <tbody>
-          {% for order in recent_orders %}
-            <tr>
-              <th><a href="{% url 'admin:store_order_change' order.pk %}">#{{ order.pk }}</a></th>
-              <td>{{ order.customer_name }}</td>
-              <td>{{ order.created_at|date:"j M Y, H:i" }}</td>
-              <td>{{ order.get_status_display }}</td>
-              <td>UGX {{ order.total|intcomma }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <p>No customer orders yet.</p>
-    {% endif %}
-    <p><a href="{% url 'admin:store_order_changelist' %}">View all orders</a></p>
-  </div>
+    <div class="dashboard-columns">
+      <section class="dashboard-panel dashboard-inbox">
+        <header class="dashboard-panel-heading">
+          <div>
+            <p class="dashboard-eyebrow">CUSTOMER CARE</p>
+            <h2>Messages waiting for a reply</h2>
+          </div>
+          <span class="dashboard-count">{{ open_conversation_count }}</span>
+        </header>
+        {% if open_conversations %}
+          <div class="dashboard-message-list">
+            {% for conversation in open_conversations %}
+              <article class="dashboard-message-card">
+                <header class="dashboard-message-heading">
+                  <div>
+                    <h3>{{ conversation.subject }}</h3>
+                    <p>{{ conversation.customer.get_full_name|default:conversation.customer.email }}{% if conversation.product %} · {{ conversation.product.name }}{% endif %}</p>
+                  </div>
+                  <a href="{% url 'admin:store_supportconversation_change' conversation.pk %}">Full conversation</a>
+                </header>
+                <div class="dashboard-thread">
+                  {% for message in conversation.messages.all %}
+                    <div class="dashboard-message {% if message.sender.is_staff %}dashboard-message-staff{% else %}dashboard-message-customer{% endif %}">
+                      <strong>{% if message.sender.is_staff %}Store team{% else %}Customer{% endif %}</strong>
+                      <time>{{ message.created_at|date:"j M Y, H:i" }}</time>
+                      <p>{{ message.body|linebreaksbr }}</p>
+                    </div>
+                  {% endfor %}
+                </div>
+                <form class="dashboard-reply-form" method="post" action="{% url 'admin:support-reply' conversation.pk %}">
+                  {% csrf_token %}
+                  <label for="reply-{{ conversation.pk }}">Your reply</label>
+                  <textarea id="reply-{{ conversation.pk }}" name="message" rows="3" maxlength="4000" placeholder="Write a helpful reply..." required></textarea>
+                  <button type="submit">Send reply and notify customer</button>
+                </form>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="dashboard-empty-state">
+            <strong>You are all caught up.</strong>
+            <p>New customer conversations will appear here.</p>
+          </div>
+        {% endif %}
+        <a class="dashboard-panel-link" href="{% url 'admin:store_supportconversation_changelist' %}">View all conversations</a>
+      </section>
 
-  <div class="module">
-    <h2>Customer messages needing a reply</h2>
-    {% if open_conversations %}
-      <ul>
-        {% for conversation in open_conversations %}
-          <li class="dashboard-conversation">
-            <strong>{{ conversation.subject }}</strong>
-            <span> — {{ conversation.customer.get_full_name|default:conversation.customer.email }}</span>
-            <a href="{% url 'admin:store_supportconversation_change' conversation.pk %}">View conversation</a>
-            <div class="dashboard-thread">
-              {% for message in conversation.messages.all %}
-                <p>
-                  <strong>{% if message.sender.is_staff %}Store team{% else %}Customer{% endif %} · {{ message.created_at|date:"j M Y, H:i" }}</strong><br>
-                  {{ message.body|linebreaksbr }}
-                </p>
-              {% endfor %}
-            </div>
-            <form method="post" action="{% url 'admin:support-reply' conversation.pk %}">
-              {% csrf_token %}
-              <label for="reply-{{ conversation.pk }}">Reply to this customer</label>
-              <textarea id="reply-{{ conversation.pk }}" name="message" rows="3" maxlength="4000" required></textarea>
-              <button type="submit" class="button">Reply and notify customer</button>
-            </form>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p>No customer messages are waiting for a reply.</p>
-    {% endif %}
-    <p><a href="{% url 'admin:store_supportconversation_changelist' %}">View all conversations</a></p>
-  </div>
+      <section class="dashboard-panel dashboard-orders">
+        <header class="dashboard-panel-heading">
+          <div>
+            <p class="dashboard-eyebrow">FULFILMENT</p>
+            <h2>Recent orders</h2>
+          </div>
+          <a href="{% url 'admin:store_order_changelist' %}">View all</a>
+        </header>
+        {% if recent_orders %}
+          <div class="dashboard-table-wrap">
+            <table class="dashboard-table">
+              <thead>
+                <tr><th>Order</th><th>Customer</th><th>Status</th><th>Total</th></tr>
+              </thead>
+              <tbody>
+                {% for order in recent_orders %}
+                  <tr>
+                    <th><a href="{% url 'admin:store_order_change' order.pk %}">#{{ order.pk }}</a><small>{{ order.created_at|date:"j M Y" }}</small></th>
+                    <td>{{ order.customer_name }}</td>
+                    <td><span class="dashboard-order-status">{{ order.get_status_display }}</span></td>
+                    <td>UGX {{ order.total|intcomma }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="dashboard-empty-state">
+            <strong>No orders yet.</strong>
+            <p>Customer checkouts will appear here.</p>
+          </div>
+        {% endif %}
+      </section>
+    </div>
 
-  {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
-</div>
+    <section class="dashboard-quick-links" aria-label="Store management links">
+      <h2>Quick links</h2>
+      <div class="dashboard-quick-link-grid">
+        <a href="{% url 'admin:store_product_add' %}"><strong>Add product</strong><span>List a new piece of furniture</span></a>
+        <a href="{% url 'admin:store_product_changelist' %}"><strong>Manage products</strong><span>Edit prices, stock, and featured items</span></a>
+        <a href="{% url 'admin:store_category_changelist' %}"><strong>Categories</strong><span>Organize the shop collection</span></a>
+        <a href="{% url 'admin:store_order_changelist' %}"><strong>Orders</strong><span>Review and update customer orders</span></a>
+        <a href="{% url 'admin:store_supportconversation_changelist' %}"><strong>Customer messages</strong><span>Open any conversation</span></a>
+        <a href="{% url 'admin:auth_user_changelist' %}"><strong>Accounts</strong><span>Manage staff and customer accounts</span></a>
+      </div>
+    </section>
+  </div>
 {% endblock %}

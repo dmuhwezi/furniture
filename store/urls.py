@@ -1,10 +1,18 @@
 from django.contrib.auth.views import LoginView
-from django.urls import path
+from django.urls import path, reverse
 
 from . import views
 from .forms import CustomerAuthenticationForm
 
 app_name = "store"
+
+
+class StoreLoginView(LoginView):
+    def get_success_url(self):
+        if self.request.user.is_staff:
+            return reverse("admin:index")
+        return super().get_success_url()
+
 
 urlpatterns = [
     path("", views.product_list, name="product_list"),
@@ -34,7 +42,7 @@ urlpatterns = [
     ),
     path(
         "login/",
-        LoginView.as_view(
+        StoreLoginView.as_view(
             template_name="store/login.html",
             authentication_form=CustomerAuthenticationForm,
             redirect_authenticated_user=True,

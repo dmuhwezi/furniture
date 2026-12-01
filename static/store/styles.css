@@ -25,6 +25,9 @@ a:hover { color: var(--green); }
 .site-nav .nav-link::after { position: absolute; right: .5rem; bottom: 3px; left: .5rem; height: 1px; background: var(--accent); content: ""; transform: scaleX(0); transform-origin: left; transition: transform .2s ease; }
 .site-nav .nav-link:hover { color: var(--white); }
 .site-nav .nav-link:hover::after { transform: scaleX(1); }
+.site-nav .nav-login-button { display: inline-flex; align-items: center; justify-content: center; padding: 8px 18px; border: 1px solid #d9906e; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 800; }
+.site-nav .nav-login-button::after { display: none; }
+.site-nav .nav-login-button:hover { background: #a75f40; color: #fff; }
 .navbar-toggler { border-color: rgba(255,255,255,.45); }
 .navbar-toggler-icon { filter: brightness(0) invert(1); }
 .navbar-toggler:focus { box-shadow: 0 0 0 .2rem rgba(173, 109, 78, .2); }

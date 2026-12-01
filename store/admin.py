@@ -21,7 +21,7 @@ from .models import (
 class StoreAdminSite(admin.AdminSite):
     site_header = "Modern Furniture administration"
     site_title = "Modern Furniture admin"
-    index_title = "Store dashboard"
+    index_title = "Store overview"
     index_template = "admin/store_index.html"
 
     def index(self, request, extra_context=None):
@@ -32,6 +32,10 @@ class StoreAdminSite(admin.AdminSite):
             "open_conversation_count": SupportConversation.objects.filter(
                 status=SupportConversation.Status.OPEN
             ).count(),
+            "available_product_count": Product.objects.filter(
+                available=True, stock__gt=0
+            ).count(),
+            "customer_count": get_user_model().objects.filter(is_staff=False).count(),
             "recent_orders": Order.objects.prefetch_related("items").order_by(
                 "-created_at"
             )[:5],

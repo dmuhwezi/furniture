@@ -540,19 +540,19 @@ class StorefrontTests(TestCase):
             email="admin@example.com",
             password="DramaticBloom!Furniture8472",
         )
+        storefront_response = self.client.get(reverse("store:product_list"))
         self.assertContains(
-            self.client.get(reverse("store:product_list")),
-            'href="/admin/"',
+            storefront_response,
+            f'href="{reverse("store:login")}"',
         )
-        admin_entry_response = self.client.get(reverse("admin:index"))
-        self.assertEqual(admin_entry_response.status_code, 302)
-        self.assertTrue(admin_entry_response.url.startswith(reverse("admin:login")))
+        self.assertContains(storefront_response, ">Login</a>")
+        self.assertNotContains(storefront_response, "Admin dashboard")
+        self.assertNotContains(storefront_response, "Admin sign in")
         login_response = self.client.post(
-            reverse("admin:login"),
+            reverse("store:login"),
             {
                 "username": staff.username,
                 "password": "DramaticBloom!Furniture8472",
-                "next": reverse("admin:index"),
             },
         )
         self.assertRedirects(login_response, reverse("admin:index"))
@@ -560,8 +560,15 @@ class StorefrontTests(TestCase):
         response = self.client.get(reverse("admin:index"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "1 order awaiting processing")
-        self.assertContains(response, "1 customer conversation awaiting a reply")
+        self.assertContains(response, "store-admin-dashboard")
+        self.assertContains(response, "Store overview")
+        self.assertContains(response, "Messages waiting for a reply")
+        self.assertContains(response, "Quick links")
+        self.assertContains(response, 'href="/static/store/admin.css"')
+        self.assertTrue(find("store/admin.css"))
+        self.assertNotContains(response, "recent-actions-module")
+        self.assertContains(response, "New orders")
+        self.assertContains(response, "Messages to reply")
         self.assertContains(response, "Alex Customer")
         self.assertContains(response, "Question about delivery")
         self.assertContains(response, "Can you deliver to Mbarara?")

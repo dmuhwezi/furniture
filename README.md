@@ -10,7 +10,7 @@ A Django furniture storefront with customer accounts, cash-on-delivery checkout,
 4. Create database tables: `python manage.py migrate`
 5. Create an admin account: `python manage.py createsuperuser`
 6. Start the server: `python manage.py runserver`
-7. Open `http://127.0.0.1:8000/admin/` and sign in with the superuser credentials you created to manage the shop and reply to customer messages.
+7. Click **Login** in the storefront and sign in with the superuser credentials you created to manage the shop and reply to customer messages.
 
 The shop is at `http://127.0.0.1:8000/`. Product images can be added as image URLs in the admin.
 The migrations also load a small demo catalog so the featured and offer sections have example products. Replace the sample descriptions, prices, images, and stock with your real inventory before accepting orders.
