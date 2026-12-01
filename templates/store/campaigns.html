@@ -1,39 +1,116 @@
 {% extends "store/base.html" %}
 {% load humanize %}
-{% block title %}Promotions and campaigns | Modern Furniture{% endblock %}
+{% block title %}Campaigns and special offers | Modern Furniture{% endblock %}
 {% block content %}
-  <section class="container page-heading">
-    <p class="eyebrow">LIMITED-TIME OFFERS</p>
-    <h1>Promotions</h1>
-    <p>Use an active campaign code at checkout to apply its discount to eligible furniture.</p>
+  <section class="container page-heading campaign-page-heading">
+    <p class="eyebrow">A LITTLE SOMETHING EXTRA</p>
+    <h1>Campaigns</h1>
+    <p>Discover seasonal furniture edits, thoughtful room ideas and current offers from our Mbarara team.</p>
   </section>
-  <section class="container campaign-grid">
-    {% for campaign in campaigns %}
-      <article class="campaign-card">
-        <p class="eyebrow">{% if campaign.ends_at %}ENDS {{ campaign.ends_at|date:"j M Y" }}{% else %}LIMITED-TIME OFFER{% endif %}</p>
-        <h2>{{ campaign.name }}</h2>
-        {% if campaign.description %}<p>{{ campaign.description|linebreaksbr }}</p>{% endif %}
-        <p class="campaign-discount">
-          {% if campaign.discount_type == "percentage" %}{{ campaign.discount_value|floatformat:0 }}% off{% else %}UGX {{ campaign.discount_value|intcomma }} off{% endif %}
-        </p>
-        <p class="campaign-code">Code <strong>{{ campaign.code }}</strong></p>
-        {% if campaign.products.exists %}
-          <div class="campaign-products">
-            {% for product in campaign.products.all %}
-              <a href="{{ product.get_absolute_url }}">{{ product.name }}</a>
-            {% endfor %}
-          </div>
-        {% else %}
-          <p class="summary-note">Applies to eligible items across the store.</p>
-        {% endif %}
+
+  <section class="container campaign-intro">
+    <div class="campaign-intro-copy">
+      <p class="eyebrow">MADE FOR YOUR HOME</p>
+      <h2>Good rooms start with pieces you love.</h2>
+      <p>Explore our latest furniture stories below. When a promotion is live, its eligible items, dates and checkout code will be shown clearly here.</p>
+      <a class="button" href="{% url 'store:offers' %}">Browse special offers <span aria-hidden="true">→</span></a>
+    </div>
+    <img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&amp;fit=crop&amp;w=1400&amp;q=85" alt="Warm living room styled with comfortable furniture" loading="lazy">
+  </section>
+
+  <section class="container campaign-editorial" aria-labelledby="campaign-inspiration-title">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">THE MODERN FURNITURE EDIT</p>
+        <h2 id="campaign-inspiration-title">Ideas for every corner</h2>
+      </div>
+      <a class="section-link" href="{% url 'store:product_list' %}#collection">Shop the collection <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="campaign-editorial-grid">
+      <article class="campaign-editorial-card">
+        <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&amp;fit=crop&amp;w=900&amp;q=85" alt="Welcoming dining room set for a shared meal" loading="lazy">
+        <div>
+          <p class="eyebrow">GATHER TOGETHER</p>
+          <h3>A dining space made for company</h3>
+          <p>Bring people together with a well-sized table, supportive seating and warm natural finishes.</p>
+          <a href="{% url 'store:product_list' %}#collection">Explore dining furniture <span aria-hidden="true">→</span></a>
+        </div>
       </article>
-    {% empty %}
-      <p class="section-empty">There are no active promotional campaigns right now. Check back soon.</p>
-    {% endfor %}
+      <article class="campaign-editorial-card">
+        <img src="https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&amp;fit=crop&amp;w=900&amp;q=85" alt="Quiet bedroom with soft neutral tones" loading="lazy">
+        <div>
+          <p class="eyebrow">SLOW DOWN</p>
+          <h3>A softer place to land</h3>
+          <p>Layer calming colours, practical storage and a comfortable bed for a bedroom that feels restful.</p>
+          <a href="{% url 'store:product_list' %}#collection">Explore bedroom furniture <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+      <article class="campaign-editorial-card">
+        <img src="https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&amp;fit=crop&amp;w=900&amp;q=85" alt="Bright home office with a desk and chair" loading="lazy">
+        <div>
+          <p class="eyebrow">WORK COMFORTABLY</p>
+          <h3>A more considered workspace</h3>
+          <p>Make room for focus with a useful desk, a supportive chair and space to keep essentials close.</p>
+          <a href="{% url 'store:product_list' %}#collection">Explore office furniture <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+    </div>
   </section>
+
+  <section class="container campaign-offers-section" aria-labelledby="current-campaigns-title">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">SHOP WITH CONFIDENCE</p>
+        <h2 id="current-campaigns-title">Current campaigns</h2>
+      </div>
+    </div>
+    <div class="campaign-grid">
+      {% for campaign in campaigns %}
+        {% with featured_product=campaign.products.all|first %}
+          <article class="campaign-card">
+            {% if featured_product and featured_product.image_url %}
+              <img class="campaign-card-image" src="{{ featured_product.image_url }}" alt="{{ featured_product.name }}" loading="lazy">
+            {% elif featured_product and featured_product.gallery_images.all %}
+              {% with gallery_image=featured_product.gallery_images.all|first %}
+              <img class="campaign-card-image" src="{{ gallery_image.image_url }}" alt="{{ gallery_image.alt_text|default:featured_product.name }}" loading="lazy">
+              {% endwith %}
+            {% else %}
+              <img class="campaign-card-image" src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&amp;fit=crop&amp;w=900&amp;q=85" alt="Furniture selected for this campaign" loading="lazy">
+            {% endif %}
+            <div class="campaign-card-copy">
+              <p class="eyebrow">{% if campaign.ends_at %}ENDS {{ campaign.ends_at|date:"j M Y" }}{% else %}LIMITED-TIME OFFER{% endif %}</p>
+              <h3>{{ campaign.name }}</h3>
+              {% if campaign.description %}<p>{{ campaign.description|linebreaksbr }}</p>{% endif %}
+              <p class="campaign-discount">
+                {% if campaign.discount_type == "percentage" %}{{ campaign.discount_value|floatformat:0 }}% off{% else %}UGX {{ campaign.discount_value|intcomma }} off{% endif %}
+              </p>
+              <p class="campaign-code">Use code <strong>{{ campaign.code }}</strong> at checkout</p>
+              {% if campaign.products.exists %}
+                <div class="campaign-products">
+                  {% for product in campaign.products.all %}
+                    <a href="{{ product.get_absolute_url }}">{{ product.name }} <span aria-hidden="true">→</span></a>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <p class="summary-note">Applies to eligible items across the store.</p>
+              {% endif %}
+            </div>
+          </article>
+        {% endwith %}
+      {% empty %}
+        <div class="campaign-empty">
+          <p class="eyebrow">NOTHING TO REDEEM JUST YET</p>
+          <h3>New offers are on their way.</h3>
+          <p>There are no active campaign codes today. Browse the collection and check back for the next furniture drop.</p>
+          <a class="button button-outline" href="{% url 'store:product_list' %}#collection">Explore the collection <span aria-hidden="true">→</span></a>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
   {% if announcements %}
     <section class="container announcement-list">
-      <p class="eyebrow">STORE ANNOUNCEMENTS</p>
+      <p class="eyebrow">FROM THE STORE</p>
       {% for announcement in announcements %}
         <article class="announcement-card">
           <h2>{{ announcement.title }}</h2>

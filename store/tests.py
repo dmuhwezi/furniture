@@ -80,6 +80,11 @@ class StorefrontTests(TestCase):
         response = self.client.get(reverse("store:product_list"))
         self.assertContains(response, "Oak Lounge Chair")
         self.assertContains(response, "UGX 249,000")
+        self.assertNotContains(
+            response,
+            f'class="nav-link" href="{reverse("store:featured")}"',
+        )
+        self.assertContains(response, "Room inspiration")
         self.assertContains(response, 'aria-label="Room inspiration"')
         self.assertEqual(response.content.count(b'class="room-carousel-slide"'), 10)
         for photo_id in (
@@ -1081,6 +1086,12 @@ class StorefrontTests(TestCase):
         )
         with tempfile.TemporaryDirectory() as media_root:
             with override_settings(MEDIA_ROOT=media_root):
+                campaign.products.add(self.product)
+                campaign_image = ProductImage.objects.create(
+                    product=self.product,
+                    image_url="https://images.unsplash.com/photo-123",
+                    alt_text="Oak chair campaign photo",
+                )
                 room = RoomInspiration.objects.create(
                     title="Warm dining room",
                     slug="warm-dining-room",
@@ -1097,8 +1108,15 @@ class StorefrontTests(TestCase):
                 )
                 self.assertContains(campaign_response, "ROOM20")
                 self.assertContains(campaign_response, announcement.title)
+                self.assertContains(campaign_response, "A dining space made for company")
+                self.assertContains(campaign_response, 'alt="Welcoming dining room set for a shared meal"')
+                self.assertContains(campaign_response, campaign_image.image_url)
+                self.assertContains(campaign_response, campaign_image.alt_text)
                 self.assertContains(room_response, room.title)
                 self.assertContains(room_response, self.product.name)
+                self.assertContains(room_response, "Make space to settle in")
+                self.assertContains(room_response, "Shop curated rooms")
+                self.assertContains(room_response, 'alt="Restful bedroom in soft colours with layered bedding"')
 
         customer = self.create_customer()
         self.client.force_login(customer)

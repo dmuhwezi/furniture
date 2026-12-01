@@ -2,36 +2,94 @@
 {% load humanize %}
 {% block title %}Room inspiration | Modern Furniture{% endblock %}
 {% block content %}
-  <section class="container page-heading">
+  <section class="container page-heading room-inspiration-heading">
     <p class="eyebrow">DESIGNED TO FEEL LIKE HOME</p>
     <h1>Room inspiration</h1>
-    <p>Explore complete room ideas and shop the furniture selected for each space.</p>
+    <p>Thoughtful furniture, natural textures and practical ideas to help every room feel more like you.</p>
   </section>
-  <section class="container room-inspiration-grid">
-    {% for room in rooms %}
-      <article class="inspiration-card">
-        <img src="{{ room.image.url }}" alt="{{ room.title }}" loading="lazy">
-        <div class="inspiration-copy">
-          <p class="eyebrow">{{ room.get_room_type_display }}</p>
-          <h2>{{ room.title }}</h2>
-          {% if room.description %}<p>{{ room.description|linebreaksbr }}</p>{% endif %}
-          {% if room.products.exists %}
-            <h3>Shop this room</h3>
-            <div class="inspiration-products">
-              {% for product in room.products.all %}
-                <a class="inspiration-product" href="{{ product.get_absolute_url }}">
-                  {% if product.image_url %}<img src="{{ product.image_url }}" alt="" loading="lazy">{% endif %}
-                  <span><strong>{{ product.name }}</strong><small>UGX {{ product.price|intcomma }}</small></span>
-                </a>
-              {% endfor %}
-            </div>
-          {% else %}
-            <p class="summary-note">Furniture for this room is being added.</p>
-          {% endif %}
+
+  <section class="container room-idea-grid" aria-label="Room styling ideas">
+    <article class="room-idea-card room-idea-card-wide">
+      <img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&amp;fit=crop&amp;w=1400&amp;q=85" alt="Comfortable living room with a balanced furniture arrangement" loading="lazy">
+      <div class="room-idea-copy">
+        <p class="eyebrow">01 / LIVING ROOM</p>
+        <h2>Make space to settle in</h2>
+        <p>Start with a sofa that suits your room, then build a welcoming conversation area with a useful table, warm lighting and a few soft textures.</p>
+        <a href="{% url 'store:product_list' %}#collection">Explore furniture <span aria-hidden="true">→</span></a>
+      </div>
+    </article>
+    <article class="room-idea-card">
+      <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&amp;fit=crop&amp;w=1000&amp;q=85" alt="Dining room with a welcoming table and comfortable chairs" loading="lazy">
+      <div class="room-idea-copy">
+        <p class="eyebrow">02 / DINING</p>
+        <h2>Gather around</h2>
+        <p>Choose a table with enough room to move around it. Mix in comfortable chairs and keep the centrepiece simple so conversation takes the lead.</p>
+        <a href="{% url 'store:product_list' %}#collection">Explore furniture <span aria-hidden="true">→</span></a>
+      </div>
+    </article>
+    <article class="room-idea-card">
+      <img src="https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&amp;fit=crop&amp;w=1000&amp;q=85" alt="Restful bedroom in soft colours with layered bedding" loading="lazy">
+      <div class="room-idea-copy">
+        <p class="eyebrow">03 / BEDROOM</p>
+        <h2>Create a calmer retreat</h2>
+        <p>Keep the palette restful, use bedside surfaces for everyday essentials and make storage part of the room rather than an afterthought.</p>
+        <a href="{% url 'store:product_list' %}#collection">Explore furniture <span aria-hidden="true">→</span></a>
+      </div>
+    </article>
+    <article class="room-idea-card">
+      <img src="https://images.unsplash.com/photo-1600210492493-0946911123ea?auto=format&amp;fit=crop&amp;w=1000&amp;q=85" alt="Relaxed outdoor living area arranged for conversation" loading="lazy">
+      <div class="room-idea-copy">
+        <p class="eyebrow">04 / OUTDOOR LIVING</p>
+        <h2>Bring comfort outdoors</h2>
+        <p>Arrange outdoor seating around a shared focal point and leave clear paths through the space for an easy, open feel.</p>
+        <a href="{% url 'store:product_list' %}#collection">Explore furniture <span aria-hidden="true">→</span></a>
+      </div>
+    </article>
+    <article class="room-idea-card">
+      <img src="https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&amp;fit=crop&amp;w=1000&amp;q=85" alt="Bright home office with a practical desk and supportive chair" loading="lazy">
+      <div class="room-idea-copy">
+        <p class="eyebrow">05 / HOME OFFICE</p>
+        <h2>Make work feel considered</h2>
+        <p>Pair a desk sized for your daily tasks with a supportive chair, useful storage and enough open surface to keep focus.</p>
+        <a href="{% url 'store:product_list' %}#collection">Explore furniture <span aria-hidden="true">→</span></a>
+      </div>
+    </article>
+  </section>
+
+  {% if rooms %}
+    <section class="container shoppable-rooms" aria-labelledby="shoppable-rooms-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">PICKED FOR YOU</p>
+          <h2 id="shoppable-rooms-title">Shop curated rooms</h2>
         </div>
-      </article>
-    {% empty %}
-      <p class="section-empty">Room inspiration is being curated. Please check back soon.</p>
-    {% endfor %}
-  </section>
+        <p>Explore the pieces selected by our team for each space.</p>
+      </div>
+      <div class="room-inspiration-grid">
+        {% for room in rooms %}
+          <article class="inspiration-card">
+            <img src="{{ room.image.url }}" alt="{{ room.title }}" loading="lazy">
+            <div class="inspiration-copy">
+              <p class="eyebrow">{{ room.get_room_type_display }}</p>
+              <h2>{{ room.title }}</h2>
+              {% if room.description %}<p>{{ room.description|linebreaksbr }}</p>{% endif %}
+              {% if room.products.exists %}
+                <h3>Shop this room</h3>
+                <div class="inspiration-products">
+                  {% for product in room.products.all %}
+                    <a class="inspiration-product" href="{{ product.get_absolute_url }}">
+                      {% if product.image_url %}<img src="{{ product.image_url }}" alt="" loading="lazy">{% endif %}
+                      <span><strong>{{ product.name }}</strong><small>UGX {{ product.price|intcomma }}</small></span>
+                    </a>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <p class="summary-note">Furniture for this room is being added.</p>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
 {% endblock %}
