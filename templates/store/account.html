@@ -28,6 +28,38 @@
     </div>
     <div class="account-panel">
       <div class="section-heading">
+        <h2>Cart and custom quotes</h2>
+        <a class="section-link" href="{% url 'store:cart_detail' %}">Open cart <span>→</span></a>
+      </div>
+      {% if cart_items %}
+        <div class="account-list">
+          {% for item in cart_items %}
+            <a class="account-list-row" href="{% url 'store:cart_detail' %}">
+              <span>
+                <strong>{{ item.quantity }} × {{ item.product.name }}</strong>
+                {% if item.customizations %}
+                  <small>{% for label, value in item.customizations.items %}{% if not forloop.first %} · {% endif %}{{ label }}: {{ value }}{% endfor %}</small>
+                {% endif %}
+                {% if item.custom_details %}<small>Custom request: {{ item.custom_details|truncatechars:90 }}</small>{% endif %}
+              </span>
+              <span class="account-list-end">
+                {% if item.is_quote %}
+                  <small class="status-chip status-{{ item.quote_request.status }}">{{ item.quote_request.get_status_display }}</small>
+                  {% if item.quote_request.quoted_unit_price %}<small>UGX {{ item.quote_request.quoted_unit_price|intcomma }} each</small>{% endif %}
+                {% else %}
+                  <strong>UGX {{ item.line_total|intcomma }}</strong>
+                {% endif %}
+              </span>
+            </a>
+          {% endfor %}
+        </div>
+        <div class="summary-line"><span>Checkout subtotal</span><strong>UGX {{ cart_total|intcomma }}</strong></div>
+      {% else %}
+        <p class="section-empty">Your cart and custom quote requests will appear here.</p>
+      {% endif %}
+    </div>
+    <div class="account-panel">
+      <div class="section-heading">
         <h2>Messages</h2>
         <a class="section-link" href="{% url 'store:support_new' %}">Start a conversation <span>→</span></a>
       </div>

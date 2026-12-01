@@ -13,7 +13,10 @@
       <button class="button" type="submit">Place cash-on-delivery order</button>
     </form>
     <aside class="order-summary"><p class="eyebrow">ORDER SUMMARY</p>
-      {% for item in cart %}<div class="summary-line"><span>{{ item.quantity }} × {{ item.product.name }}</span><strong>UGX {{ item.line_total|intcomma }}</strong></div>{% endfor %}
+      {% for item in cart %}
+        <div class="summary-line"><span>{{ item.quantity }} × {{ item.product.name }}</span><strong>UGX {{ item.line_total|intcomma }}</strong></div>
+        {% if item.customizations %}<p class="summary-note">{% for label, value in item.customizations.items %}{% if not forloop.first %} · {% endif %}{{ label }}: {{ value }}{% endfor %}</p>{% endif %}
+      {% endfor %}
       <div class="summary-line summary-total"><span>Total</span><strong>UGX {{ total|intcomma }}</strong></div>
       <p class="summary-note">Payment is due when your furniture is delivered.</p>
     </aside>

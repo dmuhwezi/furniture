@@ -7,12 +7,15 @@ from django.http import HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import path
 
-from .forms import SupportReplyForm
+from .forms import CustomQuoteForm, SupportReplyForm
 from .models import (
     Category,
+    CustomProductRequest,
     Order,
     OrderItem,
     Product,
+    ProductCustomizationOption,
+    ProductImage,
     SupportConversation,
     SupportMessage,
 )
@@ -36,9 +39,23 @@ class StoreAdminSite(admin.AdminSite):
                 available=True, stock__gt=0
             ).count(),
             "customer_count": get_user_model().objects.filter(is_staff=False).count(),
+            "custom_request_count": CustomProductRequest.objects.filter(
+                status__in=[
+                    CustomProductRequest.Status.PENDING,
+                    CustomProductRequest.Status.QUOTED,
+                ]
+            ).count(),
             "recent_orders": Order.objects.prefetch_related("items").order_by(
                 "-created_at"
             )[:5],
+            "custom_requests": CustomProductRequest.objects.filter(
+                status__in=[
+                    CustomProductRequest.Status.PENDING,
+                    CustomProductRequest.Status.QUOTED,
+                ]
+            )
+            .select_related("customer", "product")
+            .order_by("-updated_at")[:5],
             "open_conversations": SupportConversation.objects.filter(
                 status=SupportConversation.Status.OPEN
             )
@@ -56,8 +73,41 @@ class StoreAdminSite(admin.AdminSite):
                 self.admin_view(self.reply_to_conversation),
                 name="support-reply",
             ),
+            path(
+                "custom-request/<int:request_id>/quote/",
+                self.admin_view(self.quote_custom_request),
+                name="custom-request-quote",
+            ),
         ]
         return custom_urls + super().get_urls()
+
+    def quote_custom_request(self, request, request_id):
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        form = CustomQuoteForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, "Enter a valid quoted price in UGX.")
+            return redirect("admin:index")
+
+        with transaction.atomic():
+            quote_request = get_object_or_404(
+                CustomProductRequest.objects.select_for_update(),
+                pk=request_id,
+                status__in=[
+                    CustomProductRequest.Status.PENDING,
+                    CustomProductRequest.Status.QUOTED,
+                ],
+            )
+            quote_request.quoted_unit_price = form.cleaned_data["quoted_unit_price"]
+            quote_request.status = CustomProductRequest.Status.QUOTED
+            quote_request.save(
+                update_fields=["quoted_unit_price", "status", "updated_at"]
+            )
+        messages.success(
+            request,
+            f"Quote for {quote_request.product.name} saved. The customer can review it in their cart.",
+        )
+        return redirect("admin:index")
 
     def reply_to_conversation(self, request, conversation_id):
         if request.method != "POST":
@@ -97,6 +147,18 @@ class CategoryAdmin(admin.ModelAdmin):
     search_fields = ["name"]
 
 
+class ProductImageInline(admin.TabularInline):
+    model = ProductImage
+    extra = 1
+    fields = ["image_url", "alt_text", "sort_order"]
+
+
+class ProductCustomizationOptionInline(admin.TabularInline):
+    model = ProductCustomizationOption
+    extra = 1
+    fields = ["kind", "value"]
+
+
 @admin.register(Product, site=store_admin_site)
 class ProductAdmin(admin.ModelAdmin):
     list_display = [
@@ -107,6 +169,7 @@ class ProductAdmin(admin.ModelAdmin):
     list_editable = ["price", "compare_at_price", "stock", "featured", "available"]
     prepopulated_fields = {"slug": ("name",)}
     search_fields = ["name", "description"]
+    inlines = [ProductImageInline, ProductCustomizationOptionInline]
 
     @admin.display(boolean=True, description="3D model")
     def model_preview_available(self, product):
@@ -116,7 +179,14 @@ class ProductAdmin(admin.ModelAdmin):
 class OrderItemInline(admin.TabularInline):
     model = OrderItem
     extra = 0
-    readonly_fields = ["product", "product_name", "price", "quantity"]
+    readonly_fields = [
+        "product",
+        "product_name",
+        "price",
+        "quantity",
+        "customizations",
+        "custom_request",
+    ]
 
 
 @admin.register(Order, site=store_admin_site)
@@ -128,6 +198,32 @@ class OrderAdmin(admin.ModelAdmin):
     list_filter = ["status", "payment_method", "payment_status", "created_at"]
     search_fields = ["customer_name", "email", "phone"]
     inlines = [OrderItemInline]
+
+
+@admin.register(CustomProductRequest, site=store_admin_site)
+class CustomProductRequestAdmin(admin.ModelAdmin):
+    list_display = [
+        "id",
+        "product",
+        "customer",
+        "quantity",
+        "status",
+        "quoted_unit_price",
+        "updated_at",
+    ]
+    list_filter = ["status", "created_at"]
+    search_fields = ["product__name", "customer__email", "custom_details"]
+    readonly_fields = [
+        "customer",
+        "product",
+        "customizations",
+        "custom_details",
+        "quantity",
+        "quoted_unit_price",
+        "status",
+        "created_at",
+        "updated_at",
+    ]
 
 
 class SupportMessageInline(admin.TabularInline):

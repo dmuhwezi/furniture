@@ -6,7 +6,12 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
-from .models import CustomerProfile, Order, Product
+from .models import (
+    CustomerProfile,
+    Order,
+    Product,
+    ProductCustomizationOption,
+)
 
 
 def normalize_phone_number(value):
@@ -134,4 +139,124 @@ class SupportConversationForm(forms.Form):
 class SupportReplyForm(forms.Form):
     message = forms.CharField(
         max_length=4000, widget=forms.Textarea(attrs={"rows": 4})
+    )
+
+
+class ProductCustomizationForm(forms.Form):
+    quantity = forms.IntegerField(
+        min_value=1,
+        widget=forms.NumberInput(attrs={"min": 1}),
+    )
+    custom_details = forms.CharField(
+        required=False,
+        max_length=1000,
+        label="Extra details",
+        widget=forms.Textarea(
+            attrs={
+                "rows": 3,
+                "placeholder": "Tell us anything else about the furniture you want.",
+            }
+        ),
+    )
+
+    customization_kinds = (
+        (ProductCustomizationOption.Kind.COLOR, "Color"),
+        (ProductCustomizationOption.Kind.MATERIAL, "Material"),
+        (ProductCustomizationOption.Kind.STYLE, "Style"),
+    )
+
+    def __init__(self, *args, product, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.product = product
+        self.customizations = {}
+        self.requires_quote = False
+        self.customization_groups = []
+
+        for kind, label in self.customization_kinds:
+            values = ProductCustomizationOption.objects.filter(
+                product=product, kind=kind
+            ).values_list("value", flat=True)
+            choices = [("", "No preference")]
+            choices.extend((value, value) for value in values)
+            choices.append(("__custom__", "Other / request a custom quote"))
+            self.fields[kind] = forms.ChoiceField(
+                required=False,
+                label=label,
+                choices=choices,
+                widget=forms.Select(
+                    attrs={"class": "form-control", "data-custom-select": kind}
+                ),
+            )
+            self.fields[f"{kind}_custom"] = forms.CharField(
+                required=False,
+                max_length=100,
+                label=f"Custom {label.lower()}",
+                widget=forms.TextInput(
+                    attrs={
+                        "class": "form-control",
+                        "placeholder": f"Describe your preferred {label.lower()}",
+                        "data-custom-input": kind,
+                    }
+                ),
+            )
+            self.customization_groups.append(
+                {
+                    "kind": kind,
+                    "label": label,
+                    "choice": self[kind],
+                    "custom": self[f"{kind}_custom"],
+                }
+            )
+
+        self.order_fields(
+            [
+                "color",
+                "color_custom",
+                "material",
+                "material_custom",
+                "style",
+                "style_custom",
+                "quantity",
+                "custom_details",
+            ]
+        )
+        self.fields["quantity"].widget.attrs["class"] = "form-control"
+        self.fields["custom_details"].widget.attrs["class"] = "form-control"
+
+    def clean(self):
+        cleaned_data = super().clean()
+        self.customizations = {}
+        self.requires_quote = False
+
+        for kind, label in self.customization_kinds:
+            selected = cleaned_data.get(kind, "")
+            custom_value = cleaned_data.get(f"{kind}_custom", "").strip()
+            if selected == "__custom__":
+                if not custom_value:
+                    self.add_error(
+                        f"{kind}_custom",
+                        f"Describe the custom {label.lower()} you want.",
+                    )
+                else:
+                    self.customizations[label] = custom_value
+                    self.requires_quote = True
+            elif custom_value:
+                self.add_error(
+                    f"{kind}_custom",
+                    f"Choose the custom option before entering a {label.lower()}.",
+                )
+            elif selected:
+                self.customizations[label] = selected
+
+        if cleaned_data.get("custom_details", "").strip():
+            self.requires_quote = True
+        return cleaned_data
+
+
+class CustomQuoteForm(forms.Form):
+    quoted_unit_price = forms.DecimalField(
+        min_value=1,
+        max_digits=12,
+        decimal_places=0,
+        label="Quoted price per item (UGX)",
     )

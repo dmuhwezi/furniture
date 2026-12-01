@@ -32,6 +32,11 @@
         <strong>{{ open_conversation_count }}</strong>
         <small>Customer conversations open</small>
       </a>
+      <a class="dashboard-stat dashboard-stat-quotes" href="{% url 'admin:store_customproductrequest_changelist' %}">
+        <span>Custom quotes</span>
+        <strong>{{ custom_request_count }}</strong>
+        <small>Awaiting a price or customer decision</small>
+      </a>
       <a class="dashboard-stat dashboard-stat-products" href="{% url 'admin:store_product_changelist' %}">
         <span>Available products</span>
         <strong>{{ available_product_count }}</strong>
@@ -126,6 +131,50 @@
       </section>
     </div>
 
+    <section class="dashboard-panel dashboard-custom-requests">
+      <header class="dashboard-panel-heading">
+        <div>
+          <p class="dashboard-eyebrow">CUSTOM FURNITURE</p>
+          <h2>Active custom requests</h2>
+        </div>
+        <a href="{% url 'admin:store_customproductrequest_changelist' %}">View all</a>
+      </header>
+      {% if custom_requests %}
+        <div class="dashboard-table-wrap">
+          <table class="dashboard-table">
+            <thead>
+              <tr><th>Product and request</th><th>Customer</th><th>Quantity</th><th>Status</th><th>Quote per item (UGX)</th></tr>
+            </thead>
+            <tbody>
+              {% for quote_request in custom_requests %}
+                <tr>
+                  <th>
+                    <a href="{% url 'admin:store_customproductrequest_change' quote_request.pk %}">{{ quote_request.product.name }}</a>
+                    <small>{% for label, value in quote_request.customizations.items %}{% if not forloop.first %} · {% endif %}{{ label }}: {{ value }}{% endfor %}{% if quote_request.custom_details %} · {{ quote_request.custom_details|truncatechars:80 }}{% endif %}</small>
+                  </th>
+                  <td>{{ quote_request.customer.get_full_name|default:quote_request.customer.email }}</td>
+                  <td>{{ quote_request.quantity }}</td>
+                  <td>{{ quote_request.get_status_display }}</td>
+                  <td>
+                    <form class="dashboard-quote-form" method="post" action="{% url 'admin:custom-request-quote' quote_request.pk %}">
+                      {% csrf_token %}
+                      <input type="number" name="quoted_unit_price" min="1" step="1" value="{{ quote_request.quoted_unit_price|default_if_none:'' }}" aria-label="Quoted price per item in UGX" required>
+                      <button type="submit">{% if quote_request.status == "quoted" %}Update quote{% else %}Send quote{% endif %}</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="dashboard-empty-state">
+          <strong>No custom requests are waiting for a quote.</strong>
+          <p>New custom furniture requests will appear here.</p>
+        </div>
+      {% endif %}
+    </section>
+
     <section class="dashboard-quick-links" aria-label="Store management links">
       <h2>Quick links</h2>
       <div class="dashboard-quick-link-grid">
@@ -133,6 +182,7 @@
         <a href="{% url 'admin:store_product_changelist' %}"><strong>Manage products</strong><span>Edit prices, stock, and featured items</span></a>
         <a href="{% url 'admin:store_category_changelist' %}"><strong>Categories</strong><span>Organize the shop collection</span></a>
         <a href="{% url 'admin:store_order_changelist' %}"><strong>Orders</strong><span>Review and update customer orders</span></a>
+        <a href="{% url 'admin:store_customproductrequest_changelist' %}"><strong>Custom requests</strong><span>Review and price customer designs</span></a>
         <a href="{% url 'admin:store_supportconversation_changelist' %}"><strong>Customer messages</strong><span>Open any conversation</span></a>
         <a href="{% url 'admin:auth_user_changelist' %}"><strong>Accounts</strong><span>Manage staff and customer accounts</span></a>
       </div>

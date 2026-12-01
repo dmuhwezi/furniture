@@ -36,7 +36,10 @@ class Product(models.Model):
         validators=[MinValueValidator(0)],
         help_text="Optional original price. Set higher than the sale price to show a discount.",
     )
-    image_url = models.URLField(blank=True)
+    image_url = models.URLField(
+        blank=True,
+        help_text="Use a clear photo of this furniture item alone, not a room scene or collage.",
+    )
     model_3d = models.FileField(
         upload_to="product_models/",
         blank=True,
@@ -71,6 +74,48 @@ class Product(models.Model):
     @property
     def on_sale(self):
         return self.compare_at_price is not None and self.compare_at_price > self.price
+
+
+class ProductImage(models.Model):
+    product = models.ForeignKey(
+        Product, related_name="gallery_images", on_delete=models.CASCADE
+    )
+    image_url = models.URLField(
+        help_text="Link to a clear photo showing only this product."
+    )
+    alt_text = models.CharField(max_length=180, blank=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return f"{self.product.name} photo {self.pk}"
+
+
+class ProductCustomizationOption(models.Model):
+    class Kind(models.TextChoices):
+        COLOR = "color", "Color"
+        MATERIAL = "material", "Material"
+        STYLE = "style", "Style"
+
+    product = models.ForeignKey(
+        Product, related_name="customization_options", on_delete=models.CASCADE
+    )
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    value = models.CharField(max_length=100)
+
+    class Meta:
+        ordering = ["kind", "value"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "kind", "value"],
+                name="unique_product_customization_option",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.product.name}: {self.get_kind_display()} - {self.value}"
 
 
 class CustomerProfile(models.Model):
@@ -138,6 +183,47 @@ class SupportMessage(models.Model):
         return f"Message in conversation #{self.conversation_id}"
 
 
+class CustomProductRequest(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Awaiting quote"
+        QUOTED = "quoted", "Quote ready"
+        ACCEPTED = "accepted", "Accepted"
+        CANCELLED = "cancelled", "Cancelled"
+        ORDERED = "ordered", "Ordered"
+
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        related_name="custom_product_requests",
+        on_delete=models.CASCADE,
+    )
+    product = models.ForeignKey(
+        Product, related_name="custom_requests", on_delete=models.PROTECT
+    )
+    customizations = models.JSONField(default=dict, blank=True)
+    custom_details = models.TextField(max_length=1000, blank=True)
+    quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    quoted_unit_price = models.DecimalField(
+        max_digits=12,
+        decimal_places=0,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+    )
+    status = models.CharField(
+        max_length=12, choices=Status.choices, default=Status.PENDING
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        verbose_name = "custom furniture request"
+        verbose_name_plural = "custom furniture requests"
+
+    def __str__(self):
+        return f"Custom {self.product.name} request #{self.pk}"
+
+
 class Order(models.Model):
     class Status(models.TextChoices):
         PLACED = "placed", "Placed"
@@ -195,6 +281,14 @@ class OrderItem(models.Model):
         max_digits=12, decimal_places=0, verbose_name="price (UGX)"
     )
     quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    customizations = models.JSONField(default=dict, blank=True)
+    custom_request = models.ForeignKey(
+        CustomProductRequest,
+        related_name="order_items",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
 
     @property
     def line_total(self):

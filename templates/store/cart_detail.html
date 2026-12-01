@@ -9,16 +9,62 @@
     <div class="container cart-layout">
       <div class="cart-items">
         {% for item in cart %}
-          <article class="cart-row" data-cart-item data-unit-price="{{ item.product.price }}">
-            <a class="cart-thumb" href="{{ item.product.get_absolute_url }}">{% if item.product.image_url %}<img src="{{ item.product.image_url }}" alt="{{ item.product.name }}">{% else %}<div class="image-placeholder"><span>{{ item.product.category.name }}</span></div>{% endif %}</a>
-            <div class="cart-product"><p class="eyebrow">{{ item.product.category.name }}</p><h2><a href="{{ item.product.get_absolute_url }}">{{ item.product.name }}</a></h2><p>UGX {{ item.product.price|intcomma }} each</p></div>
-            <form method="post" action="{% url 'store:cart_update' item.product.id %}" class="quantity-form">{% csrf_token %}<label class="sr-only" for="qty-{{ item.product.id }}">Quantity</label><input id="qty-{{ item.product.id }}" name="quantity" type="number" min="1" max="{{ item.product.stock }}" value="{{ item.quantity }}" data-cart-quantity data-saved-quantity="{{ item.quantity }}"><button class="text-button" type="submit">Update</button></form>
-            <strong data-cart-line-total>UGX {{ item.line_total|intcomma }}</strong>
-            <form method="post" action="{% url 'store:cart_remove' item.product.id %}">{% csrf_token %}<button class="text-button" type="submit">Remove</button></form>
-          </article>
+          {% if item.is_quote %}
+            <article class="cart-row quote-cart-row">
+              <a class="cart-thumb" href="{{ item.product.get_absolute_url }}">{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.product.name }}">{% else %}<div class="image-placeholder"><span>{{ item.product.category.name }}</span></div>{% endif %}</a>
+              <div class="cart-product">
+                <p class="eyebrow">CUSTOM REQUEST</p>
+                <h2><a href="{{ item.product.get_absolute_url }}">{{ item.product.name }}</a></h2>
+                <p>{{ item.quantity }} requested · {{ item.quote_request.get_status_display }}</p>
+                {% if item.customizations %}
+                  <ul class="cart-customizations">{% for label, value in item.customizations.items %}<li><strong>{{ label }}:</strong> {{ value }}</li>{% endfor %}</ul>
+                {% endif %}
+                {% if item.custom_details %}<p class="quote-details">{{ item.custom_details|linebreaksbr }}</p>{% endif %}
+                {% if item.quote_request.quoted_unit_price %}<p>Quoted price: <strong>UGX {{ item.quote_request.quoted_unit_price|intcomma }} each</strong></p>{% endif %}
+              </div>
+              <div class="quote-actions">
+                {% if item.quote_request.status == "quoted" %}
+                  <form method="post" action="{% url 'store:custom_request_accept' item.quote_request.id %}">{% csrf_token %}<button class="button" type="submit">Accept quote</button></form>
+                {% elif item.quote_request.status == "accepted" %}
+                  <strong>UGX {{ item.line_total|intcomma }}</strong>
+                {% else %}
+                  <p class="form-help">Checkout becomes available after you accept our quote.</p>
+                {% endif %}
+                <form method="post" action="{% url 'store:custom_request_cancel' item.quote_request.id %}">{% csrf_token %}<button class="text-button" type="submit">Remove request</button></form>
+              </div>
+            </article>
+          {% else %}
+            <article class="cart-row" data-cart-item data-unit-price="{{ item.unit_price }}">
+              <a class="cart-thumb" href="{{ item.product.get_absolute_url }}">{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.product.name }}">{% else %}<div class="image-placeholder"><span>{{ item.product.category.name }}</span></div>{% endif %}</a>
+              <div class="cart-product">
+                <p class="eyebrow">{{ item.product.category.name }}</p>
+                <h2><a href="{{ item.product.get_absolute_url }}">{{ item.product.name }}</a></h2>
+                <p>UGX {{ item.unit_price|intcomma }} each</p>
+                {% if item.customizations %}
+                  <ul class="cart-customizations">{% for label, value in item.customizations.items %}<li><strong>{{ label }}:</strong> {{ value }}</li>{% endfor %}</ul>
+                {% endif %}
+              </div>
+              <form method="post" action="{% url 'store:cart_update' item.line_id %}" class="quantity-form">{% csrf_token %}<label class="sr-only" for="qty-{{ forloop.counter }}">Quantity</label><input id="qty-{{ forloop.counter }}" name="quantity" type="number" min="1" max="{{ item.product.stock }}" value="{{ item.quantity }}" data-cart-quantity data-saved-quantity="{{ item.quantity }}"><button class="text-button" type="submit">Update</button></form>
+              <strong data-cart-line-total>UGX {{ item.line_total|intcomma }}</strong>
+              <form method="post" action="{% url 'store:cart_remove' item.line_id %}">{% csrf_token %}<button class="text-button" type="submit">Remove</button></form>
+            </article>
+          {% endif %}
         {% endfor %}
       </div>
-      <aside class="order-summary"><p class="eyebrow">SUMMARY</p><div class="summary-line"><span>Subtotal</span><strong data-cart-subtotal>UGX {{ cart.total|intcomma }}</strong></div><p class="summary-note">Shipping and any applicable taxes will be confirmed with your order.</p><p class="cart-update-status" data-cart-status aria-live="polite"></p><a class="button button-full" href="{% url 'store:checkout' %}" data-cart-checkout>{% if user.is_authenticated %}Continue to checkout{% else %}Sign in to checkout{% endif %}</a>{% if not user.is_authenticated %}<p class="summary-note">Create an account or sign in before placing your order.</p>{% endif %}</aside>
+      <aside class="order-summary" data-cart-fixed-total="{{ cart.fixed_total }}">
+        <p class="eyebrow">SUMMARY</p>
+        <div class="summary-line"><span>Subtotal</span><strong data-cart-subtotal data-fixed-total="{{ cart.fixed_total }}">UGX {{ cart.total|intcomma }}</strong></div>
+        {% if cart.fixed_total %}<p class="summary-note">Accepted custom quotes are included in the subtotal.</p>{% endif %}
+        <p class="summary-note">Shipping and any applicable taxes will be confirmed with your order.</p>
+        <p class="cart-update-status" data-cart-status aria-live="polite"></p>
+        {% if cart.checkout_items %}
+          <a class="button button-full" href="{% url 'store:checkout' %}" data-cart-checkout>{% if user.is_authenticated %}Continue to checkout{% else %}Sign in to checkout{% endif %}</a>
+        {% else %}
+          <button class="button button-full" type="button" disabled>Checkout unavailable</button>
+          <p class="summary-note">Custom items can be checked out after you receive and accept a quote.</p>
+        {% endif %}
+        {% if not user.is_authenticated %}<p class="summary-note">Create an account or sign in before placing your order.</p>{% endif %}
+      </aside>
     </div>
   {% endif %}
 {% endblock %}

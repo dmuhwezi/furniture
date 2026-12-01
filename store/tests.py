@@ -7,10 +7,13 @@ from django.urls import reverse
 
 from .models import (
     Category,
+    CustomProductRequest,
     CustomerProfile,
     Order,
     OrderItem,
     Product,
+    ProductCustomizationOption,
+    ProductImage,
     SupportConversation,
     SupportMessage,
 )
@@ -75,6 +78,36 @@ class StorefrontTests(TestCase):
         self.assertContains(response, 'data-viewer-angle="front"')
         self.assertContains(response, 'data-viewer-zoom="in"')
         self.assertContains(response, "data-viewer-variant")
+
+    def test_product_detail_shows_gallery_and_customization_choices(self):
+        ProductImage.objects.create(
+            product=self.product,
+            image_url="https://images.example.com/chair-side.jpg",
+            alt_text="Oak chair from the side",
+        )
+        ProductCustomizationOption.objects.create(
+            product=self.product,
+            kind=ProductCustomizationOption.Kind.COLOR,
+            value="Forest green",
+        )
+
+        response = self.client.get(
+            reverse("store:product_detail", args=[self.product.slug])
+        )
+
+        self.assertContains(response, "Oak chair from the side")
+        self.assertContains(response, "https://images.example.com/chair-side.jpg")
+        self.assertContains(response, "Forest green")
+        self.assertContains(response, "Other / request a custom quote")
+        self.assertContains(response, "Make it yours")
+
+        self.client.post(
+            reverse("store:cart_add", args=[self.product.id]), {"quantity": 1}
+        )
+        self.assertContains(
+            self.client.get(reverse("store:cart_detail")),
+            "https://images.example.com/chair-side.jpg",
+        )
 
     def test_product_list_previews_uploaded_3d_model(self):
         self.product.model_3d = "product_models/oak-lounge-chair.glb"
@@ -302,6 +335,163 @@ class StorefrontTests(TestCase):
         self.assertEqual(order.phone, "+256741346207")
         self.assertEqual(order.payment_method, Order.PaymentMethod.CASH_ON_DELIVERY)
         self.assertEqual(order.payment_status, Order.PaymentStatus.PENDING)
+
+    def test_customization_is_saved_as_a_distinct_cart_line_and_order_item(self):
+        ProductCustomizationOption.objects.create(
+            product=self.product,
+            kind=ProductCustomizationOption.Kind.COLOR,
+            value="Forest green",
+        )
+        ProductCustomizationOption.objects.create(
+            product=self.product,
+            kind=ProductCustomizationOption.Kind.COLOR,
+            value="Natural oak",
+        )
+        self.client.post(
+            reverse("store:cart_add", args=[self.product.id]),
+            {"quantity": 1, "color": "Forest green"},
+        )
+        self.client.post(
+            reverse("store:cart_add", args=[self.product.id]),
+            {"quantity": 1, "color": "Natural oak"},
+        )
+
+        cart_response = self.client.get(reverse("store:cart_detail"))
+        self.assertContains(cart_response, "Forest green")
+        self.assertContains(cart_response, "Natural oak")
+        self.assertEqual(len(cart_response.context["cart"].items), 2)
+
+        customer = self.create_customer()
+        self.client.force_login(customer)
+        response = self.client.post(
+            reverse("store:checkout"),
+            {
+                "customer_name": "Alex Customer",
+                "email": "alex@example.com",
+                "phone": "+256741346207",
+                "address": "123 Main Street",
+            },
+        )
+
+        order = Order.objects.get()
+        self.assertRedirects(
+            response, reverse("store:order_confirmation", args=[order.id])
+        )
+        self.assertCountEqual(
+            list(
+                OrderItem.objects.filter(order=order).values_list(
+                    "customizations__Color", flat=True
+                )
+            ),
+            ["Forest green", "Natural oak"],
+        )
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 1)
+
+    def test_custom_quote_is_approved_before_checkout_and_saved_to_order(self):
+        customer = self.create_customer()
+        self.client.force_login(customer)
+        request_response = self.client.post(
+            reverse("store:cart_add", args=[self.product.id]),
+            {
+                "quantity": 2,
+                "color": "__custom__",
+                "color_custom": "Deep navy velvet",
+                "custom_details": "Please use a sturdy hardwood frame.",
+            },
+        )
+
+        quote_request = CustomProductRequest.objects.get()
+        self.assertRedirects(request_response, reverse("store:cart_detail"))
+        self.assertEqual(quote_request.status, CustomProductRequest.Status.PENDING)
+        self.assertEqual(quote_request.customizations, {"Color": "Deep navy velvet"})
+        self.assertContains(
+            self.client.get(reverse("store:cart_detail")), "Awaiting quote"
+        )
+        self.assertRedirects(
+            self.client.get(reverse("store:checkout")),
+            reverse("store:cart_detail"),
+        )
+        self.assertFalse(Order.objects.exists())
+
+        staff = get_user_model().objects.create_superuser(
+            username="admin@example.com",
+            email="admin@example.com",
+            password="DramaticBloom!Furniture8472",
+        )
+        self.client.force_login(staff)
+        product_admin_response = self.client.get(
+            reverse("admin:store_product_change", args=[self.product.id])
+        )
+        self.assertEqual(product_admin_response.status_code, 200)
+        dashboard_response = self.client.get(reverse("admin:index"))
+        self.assertContains(dashboard_response, "Deep navy velvet")
+        self.assertContains(dashboard_response, "Send quote")
+        self.client.post(
+            reverse("admin:custom-request-quote", args=[quote_request.id]),
+            {"quoted_unit_price": "300000"},
+        )
+        quote_request.refresh_from_db()
+        self.assertEqual(quote_request.status, CustomProductRequest.Status.QUOTED)
+        self.assertEqual(quote_request.quoted_unit_price, 300000)
+        self.assertEqual(
+            self.client.get(
+                reverse("admin:store_customproductrequest_changelist")
+            ).status_code,
+            200,
+        )
+
+        self.client.force_login(customer)
+        self.assertContains(
+            self.client.get(reverse("store:cart_detail")), "UGX 300,000 each"
+        )
+        self.client.post(
+            reverse("store:custom_request_accept", args=[quote_request.id])
+        )
+        response = self.client.post(
+            reverse("store:checkout"),
+            {
+                "customer_name": "Alex Customer",
+                "email": "alex@example.com",
+                "phone": "+256741346207",
+                "address": "123 Main Street",
+            },
+        )
+
+        order = Order.objects.get()
+        order_item = OrderItem.objects.get(order=order)
+        self.assertRedirects(
+            response, reverse("store:order_confirmation", args=[order.id])
+        )
+        self.assertEqual(order_item.price, 300000)
+        self.assertEqual(order_item.quantity, 2)
+        self.assertEqual(order_item.customizations, {"Color": "Deep navy velvet"})
+        self.assertEqual(order_item.custom_request, quote_request)
+        confirmation = self.client.get(
+            reverse("store:order_confirmation", args=[order.id])
+        )
+        self.assertContains(confirmation, "Deep navy velvet")
+        self.assertContains(confirmation, "Please use a sturdy hardwood frame.")
+        quote_request.refresh_from_db()
+        self.assertEqual(quote_request.status, CustomProductRequest.Status.ORDERED)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 3)
+
+    def test_custom_quote_requires_a_customer_account(self):
+        response = self.client.post(
+            reverse("store:cart_add", args=[self.product.id]),
+            {
+                "quantity": 1,
+                "color": "__custom__",
+                "color_custom": "Ocean blue",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            f'{reverse("store:login")}?next={self.product.get_absolute_url()}',
+        )
+        self.assertFalse(CustomProductRequest.objects.exists())
 
     def test_checkout_rejects_cart_quantity_above_current_stock(self):
         self.client.post(
@@ -630,4 +820,27 @@ class StorefrontTests(TestCase):
         )
         self.assertContains(
             self.client.get(reverse("store:cart_detail")), "UGX 498,000"
+        )
+
+    def test_existing_quantity_only_session_cart_is_preserved(self):
+        session = self.client.session
+        session["cart"] = {str(self.product.id): 2}
+        session.save()
+
+        response = self.client.get(reverse("store:cart_detail"))
+        self.assertContains(response, "UGX 498,000")
+        self.assertEqual(
+            response.context["cart"].items[str(self.product.id)]["quantity"], 2
+        )
+
+        update_response = self.client.post(
+            reverse("store:cart_update", args=[self.product.id]),
+            {"quantity": 3},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+
+        self.assertEqual(update_response.status_code, 200)
+        self.assertEqual(update_response.json()["cart_total"], "747000")
+        self.assertEqual(
+            self.client.session["cart"][str(self.product.id)]["quantity"], 3
         )

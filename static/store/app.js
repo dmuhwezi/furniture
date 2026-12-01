@@ -38,7 +38,7 @@ document.addEventListener("DOMContentLoaded", () => {
         : null;
     };
     const updateDisplayedTotals = () => {
-      let total = 0n;
+      let total = BigInt(subtotal?.dataset.fixedTotal || "0");
       cartRows.forEach((row) => {
         const input = row.querySelector("[data-cart-quantity]");
         const quantity = getQuantity(input) || Number(input.dataset.savedQuantity);
@@ -288,6 +288,38 @@ document.addEventListener("DOMContentLoaded", () => {
       viewer.addEventListener("load", showVariants, { once: true });
       if (viewer.loaded) showVariants();
     }
+  });
+
+  document.querySelectorAll("[data-product-gallery]").forEach((gallery) => {
+    const mainImage = gallery.querySelector("[data-gallery-main]");
+    if (!mainImage) return;
+    gallery.querySelectorAll("[data-gallery-image]").forEach((button) => {
+      button.addEventListener("click", () => {
+        mainImage.src = button.dataset.galleryImage;
+        mainImage.alt = button.dataset.galleryAlt || "";
+        gallery.querySelectorAll("[data-gallery-image]").forEach((thumbnail) => {
+          const active = thumbnail === button;
+          thumbnail.classList.toggle("is-active", active);
+          thumbnail.setAttribute("aria-pressed", String(active));
+        });
+      });
+    });
+  });
+
+  document.querySelectorAll("[data-custom-select]").forEach((select) => {
+    const wrapper = select
+      .closest(".customization-field")
+      ?.querySelector("[data-custom-wrap]");
+    const input = wrapper?.querySelector("input");
+    if (!wrapper || !input) return;
+    const updateCustomField = () => {
+      const needsCustomValue = select.value === "__custom__";
+      wrapper.hidden = !needsCustomValue;
+      input.disabled = !needsCustomValue;
+      input.required = needsCustomValue;
+    };
+    select.addEventListener("change", updateCustomField);
+    updateCustomField();
   });
 
   const search = document.querySelector("#furniture-search");

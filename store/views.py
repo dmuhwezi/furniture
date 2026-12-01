@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
@@ -5,6 +7,7 @@ from django.db import transaction
 from django.db.models import Count, F, Q
 from django.http import Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -12,12 +15,14 @@ from .cart import Cart
 from .forms import (
     CheckoutForm,
     CustomerRegistrationForm,
+    ProductCustomizationForm,
     SupportConversationForm,
     SupportReplyForm,
 )
 from .models import (
     PRODUCT_STATIC_3D_MODELS,
     Category,
+    CustomProductRequest,
     Order,
     OrderItem,
     Product,
@@ -117,8 +122,23 @@ def product_collection(request, collection):
 
 
 def product_detail(request, slug):
-    product = get_object_or_404(Product, slug=slug, available=True)
-    return render(request, "store/product_detail.html", {"product": product})
+    product = get_object_or_404(
+        Product.objects.prefetch_related("gallery_images"), slug=slug, available=True
+    )
+    return render(request, "store/product_detail.html", _product_detail_context(product))
+
+
+def _product_detail_context(product, form=None):
+    customization_form = form or ProductCustomizationForm(
+        product=product, initial={"quantity": 1}
+    )
+    if product.stock:
+        customization_form.fields["quantity"].widget.attrs["max"] = product.stock
+    return {
+        "product": product,
+        "gallery_images": product.gallery_images.all(),
+        "customization_form": customization_form,
+    }
 
 
 def about(request):
@@ -147,6 +167,8 @@ def register(request):
 @login_required
 def account(request):
     profile = getattr(request.user, "customer_profile", None)
+    cart = Cart(request)
+    cart_items = list(cart)
     orders = (
         Order.objects.filter(customer=request.user)
         .prefetch_related("items")
@@ -173,6 +195,8 @@ def account(request):
             "orders": orders,
             "conversations": conversations,
             "customer_profile": profile,
+            "cart_items": cart_items,
+            "cart_total": cart.total,
         },
     )
 
@@ -288,23 +312,54 @@ def cart_detail(request):
 @require_POST
 def cart_add(request, product_id):
     product = get_object_or_404(Product, id=product_id, available=True)
-    try:
-        quantity = int(request.POST.get("quantity", 1))
-    except (TypeError, ValueError):
-        return HttpResponseBadRequest("Quantity must be a whole number.")
-    if quantity < 1:
-        return HttpResponseBadRequest("Quantity must be at least one.")
+    form = ProductCustomizationForm(request.POST, product=product)
+    if not form.is_valid():
+        return render(
+            request,
+            "store/product_detail.html",
+            _product_detail_context(product, form),
+            status=400,
+        )
+
+    quantity = form.cleaned_data["quantity"]
+    if form.requires_quote:
+        if not request.user.is_authenticated:
+            messages.info(
+                request,
+                "Please sign in or create an account to request a custom furniture quote.",
+            )
+            next_url = product.get_absolute_url()
+            return redirect(f"{reverse('store:login')}?{urlencode({'next': next_url})}")
+        CustomProductRequest.objects.create(
+            customer=request.user,
+            product=product,
+            customizations=form.customizations,
+            custom_details=form.cleaned_data["custom_details"].strip(),
+            quantity=quantity,
+        )
+        messages.success(
+            request,
+            "Your custom request was sent. We will add a quote to your cart when it is ready.",
+        )
+        return redirect("store:cart_detail")
+
     if quantity > product.stock:
         messages.error(request, f"Only {product.stock} of this item are in stock.")
         return redirect(product.get_absolute_url())
-    Cart(request).add(product.id, quantity)
+    Cart(request).add(product.id, quantity, form.customizations)
     messages.success(request, f"{product.name} added to your cart.")
     return redirect("store:cart_detail")
 
 
 @require_POST
-def cart_update(request, product_id):
-    product = get_object_or_404(Product, id=product_id, available=True)
+def cart_update(request, line_id):
+    cart = Cart(request)
+    line = cart.items.get(str(line_id))
+    if not line:
+        raise Http404
+    product = get_object_or_404(
+        Product, id=line["product_id"], available=True
+    )
     is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
     try:
         quantity = int(request.POST.get("quantity", 1))
@@ -313,7 +368,7 @@ def cart_update(request, product_id):
             return JsonResponse({"error": "Quantity must be a whole number."}, status=400)
         return HttpResponseBadRequest("Quantity must be a whole number.")
     if quantity < 1:
-        Cart(request).remove(product_id)
+        cart.remove(line_id)
     elif quantity > product.stock:
         if is_ajax:
             return JsonResponse(
@@ -322,15 +377,14 @@ def cart_update(request, product_id):
             )
         messages.error(request, f"Only {product.stock} of this item are in stock.")
     else:
-        Cart(request).add(product_id, quantity, replace=True)
+        cart.update(line_id, quantity)
         if is_ajax:
-            cart_items = request.session.get("cart", {}).values()
             return JsonResponse(
                 {
                     "quantity": quantity,
                     "line_total": str(product.price * quantity),
-                    "cart_total": str(Cart(request).total),
-                    "cart_count": sum(int(item_quantity) for item_quantity in cart_items),
+                    "cart_total": str(cart.total),
+                    "cart_count": cart.count,
                 }
             )
         messages.success(request, "Cart updated.")
@@ -338,53 +392,133 @@ def cart_update(request, product_id):
         return JsonResponse(
             {
                 "removed": True,
-                "cart_total": str(Cart(request).total),
-                "cart_count": sum(
-                    int(item_quantity)
-                    for item_quantity in request.session.get("cart", {}).values()
-                ),
+                "cart_total": str(cart.total),
+                "cart_count": cart.count,
             }
         )
     return redirect("store:cart_detail")
 
 
 @require_POST
-def cart_remove(request, product_id):
-    Cart(request).remove(product_id)
+def cart_remove(request, line_id):
+    cart = Cart(request)
+    if str(line_id) not in cart.items:
+        raise Http404
+    cart.remove(line_id)
     messages.success(request, "Item removed from your cart.")
+    return redirect("store:cart_detail")
+
+
+@login_required
+@require_POST
+def custom_request_accept(request, request_id):
+    with transaction.atomic():
+        quote_request = get_object_or_404(
+            CustomProductRequest.objects.select_for_update(),
+            id=request_id,
+            customer=request.user,
+            status=CustomProductRequest.Status.QUOTED,
+        )
+        quote_request.status = CustomProductRequest.Status.ACCEPTED
+        quote_request.save(update_fields=["status", "updated_at"])
+    messages.success(request, "Quote accepted. You can now check out.")
+    return redirect("store:cart_detail")
+
+
+@login_required
+@require_POST
+def custom_request_cancel(request, request_id):
+    with transaction.atomic():
+        quote_request = get_object_or_404(
+            CustomProductRequest.objects.select_for_update(),
+            id=request_id,
+            customer=request.user,
+            status__in=[
+                CustomProductRequest.Status.PENDING,
+                CustomProductRequest.Status.QUOTED,
+                CustomProductRequest.Status.ACCEPTED,
+            ],
+        )
+        quote_request.status = CustomProductRequest.Status.CANCELLED
+        quote_request.save(update_fields=["status", "updated_at"])
+    messages.success(request, "Custom request removed from your cart.")
     return redirect("store:cart_detail")
 
 
 @login_required
 def checkout(request):
     cart = Cart(request)
-    cart_items = list(cart)
-    if not cart_items:
+    all_cart_items = list(cart)
+    if not all_cart_items:
         messages.error(request, "Your cart is empty.")
         return redirect("store:product_list")
+    cart_items = cart.checkout_items
+    if not cart_items:
+        messages.error(
+            request,
+            "A custom quote must be accepted before its item can be checked out.",
+        )
+        return redirect("store:cart_detail")
 
     if request.method == "POST":
         form = CheckoutForm(request.POST, user=request.user)
         if form.is_valid():
             with transaction.atomic():
+                product_ids = {item["product"].id for item in cart_items}
                 locked_products = {
                     product.id: product
                     for product in Product.objects.select_for_update().filter(
-                        id__in=[item["product"].id for item in cart_items],
+                        id__in=product_ids,
                         available=True,
                     )
                 }
-                if len(locked_products) != len(cart_items):
+                if set(locked_products) != product_ids:
                     messages.error(request, "A product in your cart is no longer available.")
                     return redirect("store:cart_detail")
+
+                regular_quantities = {}
+                quote_ids = set()
                 for item in cart_items:
-                    product = locked_products[item["product"].id]
-                    if product.stock < item["quantity"]:
+                    if item["is_quote"]:
+                        quote_ids.add(item["quote_request"].id)
+                    else:
+                        product_id = item["product"].id
+                        regular_quantities[product_id] = (
+                            regular_quantities.get(product_id, 0) + item["quantity"]
+                        )
+
+                for product_id, quantity in regular_quantities.items():
+                    product = locked_products[product_id]
+                    if product.stock < quantity:
                         messages.error(
                             request,
                             f"Not enough stock for {product.name}. Please update your cart.",
                         )
                         return redirect("store:cart_detail")
+
+                locked_quotes = {
+                    quote.id: quote
+                    for quote in CustomProductRequest.objects.select_for_update().filter(
+                        id__in=quote_ids,
+                        customer=request.user,
+                        status=CustomProductRequest.Status.ACCEPTED,
+                    )
+                }
+                if set(locked_quotes) != quote_ids:
+                    messages.error(
+                        request,
+                        "A custom quote changed. Please review your cart before checking out.",
+                    )
+                    return redirect("store:cart_detail")
+                if any(
+                    quote.quoted_unit_price is None
+                    for quote in locked_quotes.values()
+                ):
+                    messages.error(
+                        request,
+                        "A custom quote is missing its price. Please contact our team before checking out.",
+                    )
+                    return redirect("store:cart_detail")
 
                 order = form.save(commit=False)
                 order.customer = request.user
@@ -393,15 +527,29 @@ def checkout(request):
                 order.save()
                 for item in cart_items:
                     product = locked_products[item["product"].id]
+                    quote_request = item["quote_request"] if item["is_quote"] else None
+                    if quote_request:
+                        quote_request = locked_quotes[quote_request.id]
                     OrderItem.objects.create(
                         order=order,
                         product=product,
                         product_name=product.name,
-                        price=product.price,
+                        price=(
+                            quote_request.quoted_unit_price
+                            if quote_request
+                            else product.price
+                        ),
                         quantity=item["quantity"],
+                        customizations=item["customizations"],
+                        custom_request=quote_request,
                     )
-                    Product.objects.filter(id=product.id).update(
-                        stock=F("stock") - item["quantity"]
+                    if quote_request:
+                        quote_request.status = CustomProductRequest.Status.ORDERED
+                        quote_request.save(update_fields=["status", "updated_at"])
+
+                for product_id, quantity in regular_quantities.items():
+                    Product.objects.filter(id=product_id).update(
+                        stock=F("stock") - quantity
                     )
 
             cart.clear()
