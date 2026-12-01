@@ -10,7 +10,7 @@ A Django furniture storefront with customer accounts, cash-on-delivery checkout,
 4. Create database tables: `python manage.py migrate`
 5. Create an admin account: `python manage.py createsuperuser`
 6. Start the server: `python manage.py runserver`
-7. Add categories and products at `http://127.0.0.1:8000/admin/`.
+7. Open `http://127.0.0.1:8000/admin/` and sign in with the superuser credentials you created to manage the shop and reply to customer messages.
 
 The shop is at `http://127.0.0.1:8000/`. Product images can be added as image URLs in the admin.
 The migrations also load a small demo catalog so the featured and offer sections have example products. Replace the sample descriptions, prices, images, and stock with your real inventory before accepting orders.
@@ -48,7 +48,7 @@ All storefront prices are displayed as whole Ugandan shillings (UGX); enter prod
 
 To enable interactive 3D product views, upload a self-contained `.glb` model in the product's **3D model** field in `/admin/`. Customers can drag to rotate, use the spin and zoom controls, and jump to front, side, back, and top views. To offer alternate colors or materials, author named variants into the GLB with the glTF `KHR_materials_variants` extension; those finishes appear in the product page's **Finish** selector. Without a model, the product's regular image is shown. In production, configure persistent media storage and serve uploaded model files through your media host.
 
-Customer accounts use Django's email/password authentication and require a phone number at registration. Customers can review their orders and keep private product conversations in their account. Staff can review and reply to conversations from `/admin/` or the staff message inbox. Set `STORE_ADMIN_PHONE` in the deployment environment to change the tap-to-call number; the current default is `+256741346207`.
+Customer accounts use Django's email/password authentication and require a phone number at registration. Customers can review their orders and keep private product conversations in their account. New customer conversations appear on the admin dashboard, where staff can reply directly. Replies appear in the customer's message inbox and show an unread-reply badge until the customer opens the conversation. From the storefront, use **Admin sign in** in the footer; staff accounts then open the dashboard at `/admin/`. Create staff credentials with `python manage.py createsuperuser` locally, or create a staff user from an existing superuser account. Set `STORE_ADMIN_PHONE` in the deployment environment to change the tap-to-call number; the current default is `+256741346207`.
 
 ## Checkout and payments
 

@@ -1,8 +1,13 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
 from django.contrib.auth.models import Group
+from django.db import transaction
+from django.http import HttpResponseNotAllowed
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import path
 
+from .forms import SupportReplyForm
 from .models import (
     Category,
     Order,
@@ -34,10 +39,47 @@ class StoreAdminSite(admin.AdminSite):
                 status=SupportConversation.Status.OPEN
             )
             .select_related("customer", "product")
+            .prefetch_related("messages__sender")
             .order_by("-updated_at")[:5],
         }
         context.update(extra_context or {})
         return super().index(request, context)
+
+    def get_urls(self):
+        custom_urls = [
+            path(
+                "support/<int:conversation_id>/reply/",
+                self.admin_view(self.reply_to_conversation),
+                name="support-reply",
+            ),
+        ]
+        return custom_urls + super().get_urls()
+
+    def reply_to_conversation(self, request, conversation_id):
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        conversation = get_object_or_404(
+            SupportConversation, pk=conversation_id
+        )
+        form = SupportReplyForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, "Enter a reply of no more than 4,000 characters.")
+            return redirect("admin:index")
+
+        with transaction.atomic():
+            SupportMessage.objects.create(
+                conversation=conversation,
+                sender=request.user,
+                body=form.cleaned_data["message"],
+                read_by_customer=False,
+            )
+            conversation.status = SupportConversation.Status.ANSWERED
+            conversation.save(update_fields=["status", "updated_at"])
+        messages.success(
+            request,
+            "Your reply was sent. The customer will see it in their message inbox.",
+        )
+        return redirect("admin:index")
 
 
 store_admin_site = StoreAdminSite(name="admin")
@@ -110,6 +152,7 @@ class SupportConversationAdmin(admin.ModelAdmin):
         for support_message in messages_to_save:
             if support_message._state.adding:
                 support_message.sender = request.user
+                support_message.read_by_customer = False
                 has_new_message = True
             support_message.save()
         formset.save_m2m()

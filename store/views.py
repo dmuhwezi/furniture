@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import Count, F, Q
 from django.http import Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -155,6 +155,15 @@ def account(request):
     conversations = (
         SupportConversation.objects.filter(customer=request.user)
         .select_related("product")
+        .annotate(
+            unread_reply_count=Count(
+                "messages",
+                filter=Q(
+                    messages__sender__is_staff=True,
+                    messages__read_by_customer=False,
+                ),
+            )
+        )
         .order_by("-updated_at")[:10]
     )
     return render(
@@ -172,7 +181,15 @@ def account(request):
 def support_inbox(request):
     conversations = SupportConversation.objects.select_related(
         "customer", "product"
-    ).prefetch_related("messages")
+    ).prefetch_related("messages").annotate(
+        unread_reply_count=Count(
+            "messages",
+            filter=Q(
+                messages__sender__is_staff=True,
+                messages__read_by_customer=False,
+            ),
+        )
+    )
     if not request.user.is_staff:
         conversations = conversations.filter(customer=request.user)
     return render(
@@ -220,6 +237,14 @@ def support_thread(request, conversation_id):
     if not request.user.is_staff:
         conversations = conversations.filter(customer=request.user)
     conversation = get_object_or_404(conversations, id=conversation_id)
+    if not request.user.is_staff:
+        unread_replies = conversation.messages.filter(
+            sender__is_staff=True, read_by_customer=False
+        )
+        has_unread_reply = unread_replies.exists()
+        unread_replies.update(read_by_customer=True)
+    else:
+        has_unread_reply = False
     form = SupportReplyForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
@@ -227,6 +252,7 @@ def support_thread(request, conversation_id):
                 conversation=conversation,
                 sender=request.user,
                 body=form.cleaned_data["message"],
+                read_by_customer=not request.user.is_staff,
             )
             conversation.status = (
                 SupportConversation.Status.ANSWERED
@@ -243,6 +269,7 @@ def support_thread(request, conversation_id):
             "conversation": conversation,
             "thread_messages": conversation.messages.select_related("sender"),
             "form": form,
+            "has_unread_reply": has_unread_reply,
         },
     )
 

@@ -492,6 +492,30 @@ class StorefrontTests(TestCase):
         self.assertEqual(
             SupportMessage.objects.filter(conversation=conversation).count(), 2
         )
+        admin_reply = SupportMessage.objects.get(sender=staff)
+        self.assertFalse(admin_reply.read_by_customer)
+
+        self.client.force_login(customer)
+        account_response = self.client.get(reverse("store:account"))
+        self.assertContains(account_response, "1 new reply from the Modern Furniture team")
+        self.assertContains(
+            account_response,
+            'aria-label="Messages, 1 unread reply"',
+        )
+        inbox_response = self.client.get(reverse("store:support_inbox"))
+        self.assertContains(inbox_response, "1 new admin reply")
+
+        thread_response = self.client.get(
+            reverse("store:support_thread", args=[conversation.id])
+        )
+        self.assertContains(thread_response, "New reply from the Modern Furniture team")
+        self.assertContains(thread_response, "Yes, we deliver in Mbarara.")
+        admin_reply.refresh_from_db()
+        self.assertTrue(admin_reply.read_by_customer)
+        self.assertNotContains(
+            self.client.get(reverse("store:account")),
+            "support-unread-badge",
+        )
 
     def test_admin_dashboard_highlights_orders_and_customer_messages(self):
         customer = self.create_customer()
@@ -506,12 +530,32 @@ class StorefrontTests(TestCase):
             customer=customer,
             subject="Question about delivery",
         )
+        SupportMessage.objects.create(
+            conversation=conversation,
+            sender=customer,
+            body="Can you deliver to Mbarara?",
+        )
         staff = get_user_model().objects.create_superuser(
             username="admin@example.com",
             email="admin@example.com",
             password="DramaticBloom!Furniture8472",
         )
-        self.client.force_login(staff)
+        self.assertContains(
+            self.client.get(reverse("store:product_list")),
+            'href="/admin/"',
+        )
+        admin_entry_response = self.client.get(reverse("admin:index"))
+        self.assertEqual(admin_entry_response.status_code, 302)
+        self.assertTrue(admin_entry_response.url.startswith(reverse("admin:login")))
+        login_response = self.client.post(
+            reverse("admin:login"),
+            {
+                "username": staff.username,
+                "password": "DramaticBloom!Furniture8472",
+                "next": reverse("admin:index"),
+            },
+        )
+        self.assertRedirects(login_response, reverse("admin:index"))
 
         response = self.client.get(reverse("admin:index"))
 
@@ -520,6 +564,11 @@ class StorefrontTests(TestCase):
         self.assertContains(response, "1 customer conversation awaiting a reply")
         self.assertContains(response, "Alex Customer")
         self.assertContains(response, "Question about delivery")
+        self.assertContains(response, "Can you deliver to Mbarara?")
+        self.assertContains(
+            response,
+            reverse("admin:support-reply", args=[conversation.id]),
+        )
         self.assertContains(
             response,
             reverse("admin:store_order_change", args=[order.id]),
@@ -527,6 +576,28 @@ class StorefrontTests(TestCase):
         self.assertContains(
             response,
             reverse("admin:store_supportconversation_change", args=[conversation.id]),
+        )
+
+        reply_response = self.client.post(
+            reverse("admin:support-reply", args=[conversation.id]),
+            {"message": "Yes, we deliver to Mbarara."},
+        )
+        self.assertRedirects(reply_response, reverse("admin:index"))
+        conversation.refresh_from_db()
+        self.assertEqual(conversation.status, SupportConversation.Status.ANSWERED)
+        reply = SupportMessage.objects.get(
+            conversation=conversation, sender=staff
+        )
+        self.assertFalse(reply.read_by_customer)
+
+        self.client.force_login(customer)
+        customer_inbox = self.client.get(reverse("store:support_inbox"))
+        self.assertContains(customer_inbox, "1 new admin reply")
+        self.assertContains(
+            self.client.get(
+                reverse("store:support_thread", args=[conversation.id])
+            ),
+            "Yes, we deliver to Mbarara.",
         )
 
     def test_ajax_cart_update_recalculates_line_and_cart_totals(self):

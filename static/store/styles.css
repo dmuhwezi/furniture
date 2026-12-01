@@ -31,6 +31,7 @@ a:hover { color: var(--green); }
 .nav-cart { display: flex; align-items: center; gap: 7px; color: var(--white); font-size: 13px; }
 .nav-cart svg { width: 20px; height: 20px; }
 .cart-count { display: inline-grid; min-width: 20px; height: 20px; padding: 0 5px; place-items: center; border-radius: 50%; background: var(--accent); color: white; font-size: 10px; }
+.support-unread-badge { display: inline-grid; min-width: 19px; height: 19px; padding: 0 5px; place-items: center; border-radius: 50%; background: var(--accent); color: white; font-size: 10px; font-weight: 800; }
 .hero-banner { position: relative; display: grid; min-height: 590px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); overflow: hidden; background: #e4e9dc; }
 .hero-room-carousel { position: relative; min-width: 0; min-height: 590px; grid-column: 2; grid-row: 1; align-self: stretch; overflow: hidden; padding: 42px 0; }
 .room-carousel-track { display: flex; width: max-content; height: 100%; animation: room-carousel-scroll 65s linear infinite; }
@@ -308,7 +309,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .account-panel-link { display: inline-block; margin-top: 18px; color: #825139; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .status-chip { display: inline-block; padding: 4px 8px; background: #e9eee5; color: var(--green); font-size: 11px; font-weight: 700; }
 .status-open { background: #f5eadc; color: #84542f; }
+.status-unread { background: #b96f4d; color: white; }
 .status-closed { background: #eee9e2; color: #6d655e; }
+.unread-message-notice { padding: 13px 16px; border-left: 4px solid var(--accent); background: #f4e5d7; color: var(--ink); }
+.unread-message-notice a { color: #825139; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 .inbox-page, .support-form-page, .thread-page { padding-bottom: 90px; }
 .inbox-page .section-heading { align-items: center; }
 .support-form-card { max-width: 700px; padding: clamp(20px, 4vw, 36px); border: 1px solid var(--line); background: var(--white); }

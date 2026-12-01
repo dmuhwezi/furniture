@@ -13,6 +13,7 @@
   </section>
   <section class="container thread-page">
     {% if not user.is_staff %}<p class="section-empty">This conversation is with the Modern Furniture team. Staff replies will appear here.</p>{% endif %}
+    {% if has_unread_reply %}<p class="unread-message-notice">New reply from the Modern Furniture team. See the message below.</p>{% endif %}
     <div class="thread-messages">
       {% for message in thread_messages %}
         <article class="thread-message {% if message.sender.is_staff %}thread-message-staff{% else %}thread-message-customer{% endif %}">

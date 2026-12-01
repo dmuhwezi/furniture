@@ -128,6 +128,7 @@ class SupportMessage(models.Model):
         on_delete=models.CASCADE,
     )
     body = models.TextField(max_length=4000)
+    read_by_customer = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

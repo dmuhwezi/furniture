@@ -31,12 +31,16 @@
         <h2>Messages</h2>
         <a class="section-link" href="{% url 'store:support_new' %}">Start a conversation <span>→</span></a>
       </div>
+      {% if support_unread_count %}<p class="unread-message-notice">{{ support_unread_count }} new repl{{ support_unread_count|pluralize:"y,ies" }} from the Modern Furniture team. <a href="{% url 'store:support_inbox' %}">Open your inbox</a>.</p>{% endif %}
       {% if conversations %}
         <div class="account-list">
           {% for conversation in conversations %}
             <a class="account-list-row" href="{% url 'store:support_thread' conversation.id %}">
               <span><strong>{{ conversation.subject }}</strong><small>{% if conversation.product %}{{ conversation.product.name }} · {% endif %}{{ conversation.updated_at|date:"j M Y" }}</small></span>
-              <span class="account-list-end"><small class="status-chip">{{ conversation.get_status_display }}</small></span>
+              <span class="account-list-end">
+                {% if conversation.unread_reply_count %}<small class="status-chip status-unread">{{ conversation.unread_reply_count }} new repl{{ conversation.unread_reply_count|pluralize:"y,ies" }}</small>{% endif %}
+                <small class="status-chip status-{{ conversation.status }}">{{ conversation.get_status_display }}</small>
+              </span>
             </a>
           {% endfor %}
         </div>

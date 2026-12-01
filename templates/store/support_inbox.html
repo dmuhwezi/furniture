@@ -19,7 +19,12 @@
               <strong>{{ conversation.subject }}</strong>
               <small>{% if user.is_staff %}{{ conversation.customer.email }} · {% endif %}{% if conversation.product %}{{ conversation.product.name }} · {% endif %}Updated {{ conversation.updated_at|date:"j M Y, H:i" }}</small>
             </span>
-            <span class="account-list-end"><small class="status-chip status-{{ conversation.status }}">{{ conversation.get_status_display }}</small></span>
+            <span class="account-list-end">
+              {% if not user.is_staff and conversation.unread_reply_count %}
+                <small class="status-chip status-unread">{{ conversation.unread_reply_count }} new admin repl{{ conversation.unread_reply_count|pluralize:"y,ies" }}</small>
+              {% endif %}
+              <small class="status-chip status-{{ conversation.status }}">{{ conversation.get_status_display }}</small>
+            </span>
           </a>
         {% endfor %}
       </div>

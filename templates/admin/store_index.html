@@ -47,11 +47,24 @@
     {% if open_conversations %}
       <ul>
         {% for conversation in open_conversations %}
-          <li>
-            <a href="{% url 'admin:store_supportconversation_change' conversation.pk %}">
-              {{ conversation.subject }}
-            </a>
-            — {{ conversation.customer.get_full_name|default:conversation.customer.email }}
+          <li class="dashboard-conversation">
+            <strong>{{ conversation.subject }}</strong>
+            <span> — {{ conversation.customer.get_full_name|default:conversation.customer.email }}</span>
+            <a href="{% url 'admin:store_supportconversation_change' conversation.pk %}">View conversation</a>
+            <div class="dashboard-thread">
+              {% for message in conversation.messages.all %}
+                <p>
+                  <strong>{% if message.sender.is_staff %}Store team{% else %}Customer{% endif %} · {{ message.created_at|date:"j M Y, H:i" }}</strong><br>
+                  {{ message.body|linebreaksbr }}
+                </p>
+              {% endfor %}
+            </div>
+            <form method="post" action="{% url 'admin:support-reply' conversation.pk %}">
+              {% csrf_token %}
+              <label for="reply-{{ conversation.pk }}">Reply to this customer</label>
+              <textarea id="reply-{{ conversation.pk }}" name="message" rows="3" maxlength="4000" required></textarea>
+              <button type="submit" class="button">Reply and notify customer</button>
+            </form>
           </li>
         {% endfor %}
       </ul>
