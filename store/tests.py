@@ -306,6 +306,9 @@ class StorefrontTests(TestCase):
         )
 
         self.assertContains(response, "<model-viewer")
+        self.assertContains(
+            response, '<details class="product-viewer" data-product-viewer open>'
+        )
         self.assertContains(response, "/media/product_models/oak-lounge-chair.glb")
         self.assertContains(response, "Drag to rotate")
         self.assertContains(response, 'data-viewer-angle="front"')
