@@ -10,46 +10,48 @@
   <div class="container breadcrumbs"><a href="{% url 'store:product_list' %}">Shop</a> / {{ product.category.name }} / {{ product.name }}</div>
   <section class="container detail-layout">
     <div class="product-gallery" data-product-gallery>
-      <div class="detail-image" data-gallery-stage>
+      <div class="detail-image{% if product.has_3d_model %} product-3d-stage{% endif %}" data-gallery-stage>
+        {% if product.has_3d_model %}
+          <model-viewer
+            src="{{ product.model_3d_url }}"
+            alt="Interactive 3D model of {{ product.name }}"
+            camera-controls
+            touch-action="pan-y"
+            auto-rotate
+            rotation-per-second="20deg"
+            shadow-intensity="1"
+            environment-image="neutral"
+            data-product-model
+            {% if product.image_url %}poster="{{ product.image_url }}"{% elif gallery_images %}poster="{{ gallery_images.0.image_url }}"{% endif %}
+          ></model-viewer>
+        {% endif %}
         {% if product.image_url %}
-          <img src="{{ product.image_url }}" alt="{{ product.name }}" data-gallery-main>
+          <img src="{{ product.image_url }}" alt="{{ product.name }}" data-gallery-main{% if product.has_3d_model %} hidden{% endif %}>
         {% elif gallery_images %}
-          <img src="{{ gallery_images.0.image_url }}" alt="{{ gallery_images.0.alt_text|default:product.name }}" data-gallery-main>
-        {% else %}
+          <img src="{{ gallery_images.0.image_url }}" alt="{{ gallery_images.0.alt_text|default:product.name }}" data-gallery-main{% if product.has_3d_model %} hidden{% endif %}>
+        {% elif not product.has_3d_model %}
           <div class="image-placeholder"><span>{{ product.category.name }}</span></div>
         {% endif %}
       </div>
-      {% if product.image_url or gallery_images %}
+      {% if product.has_3d_model or product.image_url or gallery_images %}
         <div class="product-gallery-thumbnails" aria-label="More photos of {{ product.name }}">
+          {% if product.has_3d_model %}
+            <button class="product-gallery-thumbnail product-gallery-model-button is-active" type="button" data-gallery-model aria-label="View 3D model of {{ product.name }}" aria-pressed="true">3D</button>
+          {% endif %}
           {% if product.image_url %}
-            <button class="product-gallery-thumbnail is-active" type="button" data-gallery-image="{{ product.image_url }}" data-gallery-alt="{{ product.name }}" aria-label="View photo of {{ product.name }}" aria-pressed="true">
+            <button class="product-gallery-thumbnail{% if not product.has_3d_model %} is-active{% endif %}" type="button" data-gallery-image="{{ product.image_url }}" data-gallery-alt="{{ product.name }}" aria-label="View photo of {{ product.name }}" aria-pressed="{% if not product.has_3d_model %}true{% else %}false{% endif %}">
               <img src="{{ product.image_url }}" alt="">
             </button>
           {% endif %}
           {% for gallery_image in gallery_images %}
-            <button class="product-gallery-thumbnail{% if not product.image_url and forloop.first %} is-active{% endif %}" type="button" data-gallery-image="{{ gallery_image.image_url }}" data-gallery-alt="{{ gallery_image.alt_text|default:product.name }}" aria-label="View photo {{ forloop.counter }} of {{ product.name }}" aria-pressed="{% if not product.image_url and forloop.first %}true{% else %}false{% endif %}">
+            <button class="product-gallery-thumbnail{% if not product.image_url and not product.has_3d_model and forloop.first %} is-active{% endif %}" type="button" data-gallery-image="{{ gallery_image.image_url }}" data-gallery-alt="{{ gallery_image.alt_text|default:product.name }}" aria-label="View photo {{ forloop.counter }} of {{ product.name }}" aria-pressed="{% if not product.image_url and not product.has_3d_model and forloop.first %}true{% else %}false{% endif %}">
               <img src="{{ gallery_image.image_url }}" alt="">
             </button>
           {% endfor %}
         </div>
       {% endif %}
       {% if product.has_3d_model %}
-        <details class="product-viewer" data-product-viewer open>
-          <summary>Open interactive 3D model</summary>
-          <div class="detail-image product-3d-stage">
-            <model-viewer
-              src="{{ product.model_3d_url }}"
-              alt="Interactive 3D model of {{ product.name }}"
-              camera-controls
-              touch-action="pan-y"
-              auto-rotate
-              rotation-per-second="20deg"
-              shadow-intensity="1"
-              environment-image="neutral"
-              data-product-model
-              {% if product.image_url %}poster="{{ product.image_url }}"{% elif gallery_images %}poster="{{ gallery_images.0.image_url }}"{% endif %}
-            ></model-viewer>
-          </div>
+        <div class="product-viewer" data-product-viewer>
           <div class="viewer-controls">
             <div class="viewer-control-group" role="group" aria-label="360 degree rotation">
               <button class="viewer-control-button" type="button" data-viewer-spin aria-pressed="true">Pause spin</button>
@@ -73,7 +75,7 @@
             </label>
           </div>
           <p class="viewer-hint"><span aria-hidden="true">↻</span> Drag to rotate · Scroll, pinch, or use the controls to zoom</p>
-        </details>
+        </div>
       {% endif %}
     </div>
     <div class="detail-copy">

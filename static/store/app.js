@@ -481,18 +481,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.querySelectorAll("[data-product-gallery]").forEach((gallery) => {
     const mainImage = gallery.querySelector("[data-gallery-main]");
-    if (!mainImage) return;
+    const model = gallery.querySelector("[data-product-model]");
+    const modelButton = gallery.querySelector("[data-gallery-model]");
+    if (!mainImage && !model) return;
+
+    const setActiveThumbnail = (selectedButton) => {
+      gallery.querySelectorAll("[data-gallery-image], [data-gallery-model]").forEach((button) => {
+        const active = button === selectedButton;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+    };
+
     gallery.querySelectorAll("[data-gallery-image]").forEach((button) => {
       button.addEventListener("click", () => {
+        if (!mainImage) return;
         mainImage.src = button.dataset.galleryImage;
         mainImage.alt = button.dataset.galleryAlt || "";
-        gallery.querySelectorAll("[data-gallery-image]").forEach((thumbnail) => {
-          const active = thumbnail === button;
-          thumbnail.classList.toggle("is-active", active);
-          thumbnail.setAttribute("aria-pressed", String(active));
-        });
+        mainImage.hidden = false;
+        if (model) model.hidden = true;
+        setActiveThumbnail(button);
       });
     });
+
+    if (model && modelButton) {
+      modelButton.addEventListener("click", () => {
+        if (mainImage) mainImage.hidden = true;
+        model.hidden = false;
+        setActiveThumbnail(modelButton);
+      });
+    }
   });
 
   document.querySelectorAll("[data-custom-select]").forEach((select) => {

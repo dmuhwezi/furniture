@@ -299,16 +299,20 @@ class StorefrontTests(TestCase):
 
     def test_product_detail_uses_interactive_viewer_when_model_is_uploaded(self):
         self.product.model_3d = "product_models/oak-lounge-chair.glb"
-        self.product.save(update_fields=["model_3d"])
+        self.product.image_url = "https://images.example.com/oak-chair.jpg"
+        self.product.save(update_fields=["model_3d", "image_url"])
 
         response = self.client.get(
             reverse("store:product_detail", args=[self.product.slug])
         )
 
         self.assertContains(response, "<model-viewer")
-        self.assertContains(
-            response, '<details class="product-viewer" data-product-viewer open>'
+        self.assertContains(response, "data-gallery-model")
+        self.assertLess(
+            response.content.index(b"<model-viewer"),
+            response.content.index(b'data-gallery-main'),
         )
+        self.assertContains(response, 'data-gallery-main hidden')
         self.assertContains(response, "/media/product_models/oak-lounge-chair.glb")
         self.assertContains(response, "Drag to rotate")
         self.assertContains(response, 'data-viewer-angle="front"')
