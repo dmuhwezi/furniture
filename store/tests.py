@@ -392,6 +392,33 @@ class StorefrontTests(TestCase):
             'src="/static/store/models/one-sitter.glb"',
         )
 
+    def test_out_of_stock_one_sitter_stays_visible_in_shop_all(self):
+        Product.objects.create(
+            category=self.category,
+            name="One Sitter",
+            slug="one-sitter",
+            description="A single-seat armchair.",
+            price="500000",
+            stock=0,
+        )
+
+        response = self.client.get(reverse("store:product_list"))
+
+        self.assertContains(
+            response, 'src="/static/store/models/one-sitter.glb"'
+        )
+        self.assertContains(
+            response,
+            "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js",
+        )
+        content = response.content
+        product_link = content.index(b'href="/product/one-sitter/"')
+        card_start = content.rfind(b'<article class="product-card', 0, product_link)
+        card_end = content.index(b"</article>", product_link)
+        card = content[card_start:card_end]
+        self.assertIn(b"Out of stock", card)
+        self.assertNotIn(b"Add to cart", card)
+
     def test_about_page_shows_mbarara_location(self):
         response = self.client.get(reverse("store:about"))
 

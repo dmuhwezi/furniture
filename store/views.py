@@ -51,9 +51,12 @@ from .tracking import record_order_event
 def product_list(request, slug=None):
     expire_unpaid_mobile_money_orders()
     in_stock_or_made_to_order = Q(stock__gt=0) | Q(made_to_order=True)
+    catalog_visibility = in_stock_or_made_to_order | Q(
+        slug__in=PRODUCT_STATIC_3D_MODELS
+    )
     products = Product.objects.filter(
         available=True,
-    ).filter(in_stock_or_made_to_order).select_related("category")
+    ).filter(catalog_visibility).select_related("category")
     categories = Category.objects.all()
     category = None
     if slug:
@@ -80,7 +83,7 @@ def product_list(request, slug=None):
     ).filter(in_stock_or_made_to_order).select_related("category")[:4]
     has_3d_products = (
         Product.objects.filter(available=True)
-        .filter(in_stock_or_made_to_order)
+        .filter(catalog_visibility)
         .filter(Q(model_3d__gt="") | Q(slug__in=PRODUCT_STATIC_3D_MODELS))
         .exists()
     )

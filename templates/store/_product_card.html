@@ -29,11 +29,15 @@
       <div><p class="eyebrow">{{ product.category.name }}</p><h3><a href="{{ product.get_absolute_url }}">{{ product.name }}</a></h3>{% if product.made_to_order %}<p class="product-stock-label">Made to order</p>{% endif %}</div>
       <div class="product-prices"><p class="price">UGX {{ product.price|intcomma }}</p>{% if product.on_sale %}<del>UGX {{ product.compare_at_price|intcomma }}</del>{% endif %}</div>
     </div>
-    <form method="post" action="{% url 'store:cart_add' product.id %}" class="quick-add">
-      {% csrf_token %}
-      <input type="hidden" name="quantity" value="1">
-      <button type="submit" class="btn btn-add">Add to cart <span aria-hidden="true">+</span></button>
-    </form>
+    {% if product.stock or product.made_to_order %}
+      <form method="post" action="{% url 'store:cart_add' product.id %}" class="quick-add">
+        {% csrf_token %}
+        <input type="hidden" name="quantity" value="1">
+        <button type="submit" class="btn btn-add">Add to cart <span aria-hidden="true">+</span></button>
+      </form>
+    {% else %}
+      <p class="product-stock-label">Out of stock</p>
+    {% endif %}
     <button class="product-compare-toggle" type="button" data-compare-toggle="{{ product.id }}" data-product-name="{{ product.name }}" aria-pressed="false">Add to compare</button>
   </div>
 </article>
